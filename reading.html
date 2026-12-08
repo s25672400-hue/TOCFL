@@ -207,9 +207,9 @@ function renderTeacherClozePassage(clozeId, revealAnswers = false) {
     if (revealAnswers && q) {
       const opt = grp.options.find(o => o.key === q.answer);
       const shortTxt = opt ? opt.short : q.answer;
-      return `<span class="inline-block mx-1 px-3 py-0.5 rounded-xl bg-emerald-600 text-white font-black shadow-sm">(${qId}) (${q.answer}) ${escapeHtml(shortTxt)}</span>`;
+      return `<span class="inline-block mx-1 px-2.5 py-0.5 rounded-lg bg-emerald-600 text-white font-black shadow-sm">(${qId}) (${q.answer}) ${escapeHtml(shortTxt)}</span>`;
     }
-    return `<span class="inline-flex items-center gap-1 mx-1 px-3.5 py-0.5 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-black text-lg align-baseline">(${qId}) <span class="text-sm text-amber-700">▾ 下拉選答</span></span>`;
+    return `<span class="inline-block mx-1 px-2.5 py-0.5 rounded-lg bg-amber-100 border-2 border-amber-400 text-amber-950 font-black text-lg align-baseline whitespace-nowrap">(${qId}) ▾</span>`;
   });
 }
 
@@ -1500,23 +1500,18 @@ function initStudentApp(roomId) {
 
   // 將克漏字文章中的 {{36}}~{{40}} 直接替換成「題號 ＋ 原生下拉式選單 <select>」！
   function renderMobileInteractiveCloze() {
-    return escapeHtml(sState.clozeTemplate).replace(/\{\{(\d+)\}\}/g, (_, numStr) => {
+    const passageHtml = escapeHtml(sState.clozeTemplate).replace(/\{\{(\d+)\}\}/g, (_, numStr) => {
       const qId = Number(numStr);
       const curVal = sState.clozeDraft[qId] || '';
-      return `
-        <span class="inline-flex items-center mx-1 my-1 align-middle">
-          <span class="px-2 py-1 bg-amber-500 text-white font-black text-sm rounded-l-xl border border-r-0 border-amber-600">(${qId})</span>
-          <select onchange="onClozeSelectChange(${qId}, this.value)"
-            class="cloze-select py-1 pl-2.5 rounded-r-xl border-2 font-extrabold text-base focus:outline-none ${
-              curVal ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-amber-400 bg-amber-50 text-amber-900'
-            }">
-            <option value="" ${!curVal ? 'selected' : ''}>請選擇答案...</option>
-            ${sState.options.map(opt => `
-              <option value="${opt.key}" ${curVal === opt.key ? 'selected' : ''}>${escapeHtml(opt.text)}</option>
-            `).join('')}
-          </select>
-        </span>`;
+      return `<span class="relative inline-block mx-0.5 align-baseline whitespace-nowrap"><span class="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-lg border-2 font-black text-base transition ${curVal ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-amber-400 bg-amber-100 text-amber-950'}">(${qId})${curVal ? ' ' + escapeHtml(curVal) : ''} <span class="text-xs opacity-75">▾</span></span><select onchange="onClozeSelectChange(${qId}, this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"><option value="" ${!curVal ? 'selected' : ''}>-- 請選擇 (${qId}) 答案 --</option>${sState.options.map(opt => `<option value="${opt.key}" ${curVal === opt.key ? 'selected' : ''}>${escapeHtml(opt.text)}</option>`).join('')}</select></span>`;
     });
+
+    const optionsLegendHtml = `
+      <div class="mt-4 pt-3 border-t border-slate-200 grid grid-cols-1 gap-1.5 text-sm font-bold text-slate-700">
+        ${sState.options.map(opt => `<div class="px-3 py-1.5 bg-white rounded-xl border border-slate-200">${escapeHtml(opt.text)}</div>`).join('')}
+      </div>`;
+
+    return passageHtml + optionsLegendHtml;
   }
 
   function renderMobileSingleStimulus() {
