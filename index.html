@@ -430,6 +430,16 @@ async function initTeacherApp() {
       sendSyncToStudent(targetStudent);
       renderTeacher();
 
+} else if (data.type === 'DRAFT_ANSWER') {
+      // ★ 新增：即時記住學生目前點選但還沒按送出的答案
+      if (state.phase !== 'QUESTION') return;
+      const q = QUESTIONS[state.currentIndex];
+      const sid = conn.studentId || data.studentId;
+      const student = state.students[sid];
+      if (!student || student.answers[q.id]) return;
+      student.drafts = student.drafts || {};
+      student.drafts[q.id] = { choice: data.choice, timeMs: Math.max(100, Date.now() - state.questionStartTime) };
+
     } else if (data.type === 'SUBMIT_ANSWER') {
       if (state.phase !== 'QUESTION') return;
       const q = QUESTIONS[state.currentIndex];
@@ -656,8 +666,16 @@ async function initTeacherApp() {
     renderTeacher();
   };
 
-  window.stopQuestionNow = () => {
+window.stopQuestionNow = () => {
     stopAudioAndTimer();
+    // ★ 時間截止！自動將「有選答案但沒按確定送出」的學生當前選擇鎖定為正式答案！
+    const q = QUESTIONS[state.currentIndex];
+    const fallbackTimeMs = Math.max(100, Date.now() - state.questionStartTime);
+    Object.values(state.students).forEach(st => {
+      if (!st.answers[q.id] && st.drafts && st.drafts[q.id]) {
+        st.answers[q.id] = { choice: st.drafts[q.id].choice, timeMs: fallbackTimeMs };
+      }
+    });
     state.phase = 'RESULT';
     broadcastSync();
     renderTeacher();
@@ -1885,10 +1903,13 @@ function initStudentApp(roomId) {
     if (sState.name) connectToTeacher(sState.name);
   };
 
-  window.selectOption = (key) => {
+window.selectOption = (key) => {
     if (sState.submittedAnswer) return;
     if (!sState.isInfinite && sState.remainingTime <= 0) return;
     sState.selectedChoice = key;
+    if (sState.conn && sState.conn.open) {
+      sState.conn.send({ type: 'DRAFT_ANSWER', studentId: sState.studentId, choice: key });
+    }
     renderStudent();
   };
 
