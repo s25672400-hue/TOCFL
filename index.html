@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>華語聽力互動測驗系統 (50題單題逐題作答版)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body { font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .option-btn.selected { ring-width: 4px; transform: scale(1.01); }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+<div id="app" class="max-w-5xl mx-auto p-3 md:p-6"></div>
+
+<script>
+/********************************************************************
+ * 1. 完整 50 題單題獨立題庫 (預先內建題目情境、選項與標準答案)
+ *    一次只顯示一題，學生絕對看不到其他題目！
+ ********************************************************************/
+const QUESTIONS = [
+  // ================= 第一部分：看圖回答 (第 1 ~ 10 題) =================
+  {
+    id: 1, part: '第一部分：看圖回答',
+    promptCard: { emoji: '🤒🌡️', desc: '一位先生額頭貼著退熱貼、嘴裡含著體溫計' },
+    options: [
+      { key: 'A', text: '（A）他餓了' },
+      { key: 'B', text: '（B）他生病了' },
+      { key: 'C', text: '（C）他生氣了' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 2, part: '第一部分：看圖回答',
+    promptCard: { emoji: '🧶⌚', desc: '一件長袖毛衣（衣服）和一支手錶' },
+    options: [
+      { key: 'A', text: '（A）她準備了衣服和雨傘' },
+      { key: 'B', text: '（B）她準備了雨衣和手錶' },
+      { key: 'C', text: '（C）她準備了衣服和手錶' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 3, part: '第一部分：看圖回答',
+    promptCard: { emoji: '🐄🐄🐄 🐑🐑🐑', desc: '草地上有三隻牛和三隻羊' },
+    options: [
+      { key: 'A', text: '（A）有豬也有牛' },
+      { key: 'B', text: '（B）有很多羊和豬' },
+      { key: 'C', text: '（C）有幾隻牛和羊' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 4, part: '第一部分：看圖回答',
+    promptCard: { emoji: '🤓🧍‍♂️ ＝ 🧢🧍‍♂️', desc: '左邊戴眼鏡的先生與右邊戴帽子的先生，兩人身材一樣胖' },
+    options: [
+      { key: 'A', text: '（A）這兩位先生一樣胖' },
+      { key: 'B', text: '（B）戴眼鏡的先生比較胖' },
+      { key: 'C', text: '（C）戴帽子的先生比較胖' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 5, part: '第一部分：看圖回答',
+    promptCard: { emoji: '👦🥟🥤', desc: '男生正在吃包子，桌上還有蒸籠包子與一杯飲料' },
+    options: [
+      { key: 'A', text: '（A）哥哥吃了包子' },
+      { key: 'B', text: '（B）哥哥吃了麵包' },
+      { key: 'C', text: '（C）哥哥吃了漢堡' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 6, part: '第一部分：看圖回答',
+    promptCard: { emoji: '📅 6/17 (26°C) ｜ 📅 6/18 (32°C)', desc: '6月17日溫度 26°C (78.8°F) ｜ 6月18日溫度 32°C (89.6°F)' },
+    options: [
+      { key: 'A', text: '（A）六月十七號比較熱' },
+      { key: 'B', text: '（B）六月十八號比十七號熱' },
+      { key: 'C', text: '（C）六月十八號沒有十七號那麼熱' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 7, part: '第一部分：看圖回答',
+    promptCard: { emoji: '🛋️📺🥢🍚', desc: '男生坐在沙發上一邊看電視、一邊吃飯（在客廳）' },
+    options: [
+      { key: 'A', text: '（A）他在飯館吃飯' },
+      { key: 'B', text: '（B）他在客廳吃飯' },
+      { key: 'C', text: '（C）他在廚房吃飯' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 8, part: '第一部分：看圖回答',
+    promptCard: { emoji: '👩👚👗', desc: '女生上半身穿有領長袖襯衫，下半身穿及膝黑裙子' },
+    options: [
+      { key: 'A', text: '（A）她今天穿襯衫和褲子' },
+      { key: 'B', text: '（B）她今天穿大衣和裙子' },
+      { key: 'C', text: '（C）她今天穿襯衫和裙子' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 9, part: '第一部分：看圖回答',
+    promptCard: { emoji: '👩‍⚕️💉👦', desc: '戴著護士帽的小姐拿著針筒準備幫小朋友打針' },
+    options: [
+      { key: 'A', text: '（A）她是護士' },
+      { key: 'B', text: '（B）她是病人' },
+      { key: 'C', text: '（C）她是醫生' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 10, part: '第一部分：看圖回答',
+    promptCard: { emoji: '🚣🐱💤', desc: '岸邊有一艘小木船，一隻小貓咪正睡在船裡面' },
+    options: [
+      { key: 'A', text: '（A）小貓兒睡在窗上' },
+      { key: 'B', text: '（B）小貓兒睡在床上' },
+      { key: 'C', text: '（C）小貓兒睡在船上' }
+    ],
+    answer: 'C'
+  },
+
+  // ================= 第二部分：看圖選答 (第 11 ~ 25 題) =================
+  {
+    id: 11, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）✍️📄 學生們在教室裡低頭認真寫考卷' },
+      { key: 'B', text: '（B）😴💤 學生們全部趴在課桌上睡覺' },
+      { key: 'C', text: '（C）🍱🥢 學生們坐在教室座位上吃便當' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 12, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）上格：茶與蘋果｜左下：蛋糕與咖啡｜右下：葡萄與杯子蛋糕' },
+      { key: 'B', text: '（B）上格：葡萄與蘋果｜左下：蛋糕與杯子蛋糕｜右下：咖啡與茶' },
+      { key: 'C', text: '（C）上格：茶與蘋果｜左下：蛋糕與葡萄｜右下：咖啡與杯子蛋糕' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 13, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）📺🔊 樓上電視開很大聲，樓下的人摀著耳朵' },
+      { key: 'B', text: '（B）🎤🎵 樓上拿麥克風大聲唱歌，樓下的人摀著耳朵' },
+      { key: 'C', text: '（C）💃📻 樓上開音響跳舞很吵，樓下的人摀著耳朵' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 14, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）💐🏺 女生坐在桌子前面插花' },
+      { key: 'B', text: '（B）🎨🖌️ 女生拿著調色盤在畫架前畫畫' },
+      { key: 'C', text: '（C）🎹🎶 女生坐在鋼琴前面彈鋼琴' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 15, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）⛪🤵👰 牧師證婚，新郎與新娘正在結婚' },
+      { key: 'B', text: '（B）🎂🥳 大家圍著生日蛋糕慶祝生日' },
+      { key: 'C', text: '（C）🚚📦 搬家工人與貨車正在搬運家具' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 16, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）🪙 三個 10 元硬幣（共 30 元）' },
+      { key: 'B', text: '（B）💵 一張 100 元紙鈔' },
+      { key: 'C', text: '（C）💳 一張信用卡（VISA 卡）' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 17, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）🐕‍🦺🐈 地上有一隻小黑狗、腿上抱著一隻花貓' },
+      { key: 'B', text: '（B）🐕 女生腿上只抱著一隻小狗（沒有貓）' },
+      { key: 'C', text: '（C）🐕🐈 地上一隻白狗、腿上一隻白貓（都不是黑色的）' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 18, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）🏦💵 在櫃檯拿現金鈔票付錢' },
+      { key: 'B', text: '（B）💻💳 在電腦前上網使用信用卡付費' },
+      { key: 'C', text: '（C）🏧💳 在自動提款機（ATM）插卡操作' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 19, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）🥱🤚 閉著眼睛、用手掩嘴打哈欠（有點累）' },
+      { key: 'B', text: '（B）😪💧 鼻子正在流鼻水' },
+      { key: 'C', text: '（C）🫣👁️ 用手遮著左邊眼睛' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 20, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）🚶🚏➡️➡️🏢 先經過公車站牌，往前走兩個路口到百貨公司' },
+      { key: 'B', text: '（B）🚶🏢➡️➡️🚄 先經過百貨公司，往前走兩個路口到火車站' },
+      { key: 'C', text: '（C）🚶🚄➡️➡️🏢 先經過火車站，從車站往前走兩個路口到百貨公司' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 21, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）👧👧 兩個綁雙馬尾的小女孩（兩個女兒）' },
+      { key: 'B', text: '（B）👧👦 一個小女孩與一個小男孩（一女一男）' },
+      { key: 'C', text: '（C）👦👦 兩個繫領巾的小男孩（兩個兒子）' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 22, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）🏫 有黑板、講台和整排課桌椅的「教室」' },
+      { key: 'B', text: '（B）🏢 有辦公桌與檯燈的「辦公室」' },
+      { key: 'C', text: '（C）🛏️ 有單人床與房門的「臥室房間」' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 23, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）☀️🥵 大太陽底下滿頭大汗（夏天）' },
+      { key: 'B', text: '（B）🦋🌸 花朵盛開、蝴蝶飛舞（春天）' },
+      { key: 'C', text: '（C）🍂🌬️ 樹葉隨風飄落一地（秋天）' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 24, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）🧹🛋️ 兩個女孩在有沙發、茶几的「客廳」打掃' },
+      { key: 'B', text: '（B）🧹🍳 兩個女孩在有瓦斯爐、冰箱的「廚房」打掃' },
+      { key: 'C', text: '（C）🧹🍽️ 兩個女孩在有餐桌椅的「餐廳」打掃' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 25, part: '第二部分：單輪對話選答',
+    options: [
+      { key: 'A', text: '（A）🧺🚿 洗衣機放在洗手台旁邊（浴室裡）' },
+      { key: 'B', text: '（B）🧺🪜 洗衣機放在樓梯旁邊' },
+      { key: 'C', text: '（C）🧺🍳 洗衣機放在流理台與瓦斯爐旁邊（廚房裡）' }
+    ],
+    answer: 'A'
+  },
+
+  // ================= 第三部分：對話理解 26 ~ 40 題 =================
+  {
+    id: 26, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）🏢⬅️ 箭頭指著大樓的「一樓（1F）」' },
+      { key: 'B', text: '（B）🏢⬅️ 箭頭指著大樓的「二樓（2F）」' },
+      { key: 'C', text: '（C）🏢⬅️ 箭頭指著大樓的「三樓（3F）」' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 27, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）✉️🚄 火車站在「郵局」旁邊' },
+      { key: 'B', text: '（B）🚄🏥 火車站在「醫院（十字標誌）」旁邊' },
+      { key: 'C', text: '（C）🚄📚 火車站在「書店／圖書館」旁邊' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 28, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）📅 九月日曆圈選 1 號～7 號（一個星期）' },
+      { key: 'B', text: '（B）📅 九月日曆圈選 1 號～14 號（兩個星期）' },
+      { key: 'C', text: '（C）📅 九月日曆圈選 1 號～21 號（三個星期）' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 29, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）🛋️📺 兩個人坐在家裡沙發上看電視' },
+      { key: 'B', text: '（B）🎬🍿 兩個人坐在電影院裡看大銀幕電影' },
+      { key: 'C', text: '（C）🍽️🍷 兩個人在餐廳餐桌吃飯聊天' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 30, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）🦵💥 男生坐在地上抱著膝蓋（腳痛）' },
+      { key: 'B', text: '（B）🤢💥 男生雙手抱著肚子（肚子痛）' },
+      { key: 'C', text: '（C）🤕💥 男生手扶著額頭（頭痛）' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 31, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）🌺😊 女生在花叢前開心散步賞花' },
+      { key: 'B', text: '（B）🛏️💤 女生躺在家裡床上睡覺' },
+      { key: 'C', text: '（C）💻🏢 女生穿著套裝在公司用電腦工作' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 32, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）📚📖 在有整排書架的圖書館裡看書唸書' },
+      { key: 'B', text: '（B）✍️📄 在教室裡寫考卷考試' },
+      { key: 'C', text: '（C）🍖🔥 一群人在戶外烤肉野餐' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 33, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）🎙️📸 坐在麥克風前面開記者會回答問題' },
+      { key: 'B', text: '（B）☎️📞 女生正拿著電話話筒打電話通知' },
+      { key: 'C', text: '（C）📊🗣️ 兩個人在簡報架旁邊討論開會資料' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 34, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）🚪 四樓（4F）的 5 號房' },
+      { key: 'B', text: '（B）🚪 五樓（5F）的 6 號房' },
+      { key: 'C', text: '（C）🚪 六樓（6F）的 5 號房' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 35, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）📚🚶‍♀️🚶‍♂️ 女生和男性朋友一起從男生家搬一疊書出來' },
+      { key: 'B', text: '（B）📖🛋️ 女生和男生坐在房間書桌前一起看書' },
+      { key: 'C', text: '（C）📚🏛️ 女生和男生在圖書館／書店的書架前挑書' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 36, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）🧊📺 只有「冰箱」和「電視」' },
+      { key: 'B', text: '（B）❄️📺 只有「冷氣」和「電視」' },
+      { key: 'C', text: '（C）🧊❄️ 只有「冰箱」和「冷氣」' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 37, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）👠👀 男生低頭指著女生腳上穿的高跟鞋' },
+      { key: 'B', text: '（B）👟🏪 男生在鞋店櫃檯前拿著球鞋跟女店員詢問' },
+      { key: 'C', text: '（C）👞😣 男生抬起一隻腳說鞋子磨腳不舒服' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 38, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）📋✍️ 女生看著菜單正在跟服務生點菜' },
+      { key: 'B', text: '（B）🥛💧 服務生先幫桌前的女生倒一杯開水' },
+      { key: 'C', text: '（C）🍔🥤 服務生端著漢堡與飲料送上桌' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 39, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）🪥🫧 女孩拿著牙刷正在刷牙' },
+      { key: 'B', text: '（B）🛏️😴 女孩蓋著棉被躺在床上睡覺' },
+      { key: 'C', text: '（C）🛋️📺 女孩坐在沙發上看電視' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 40, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）⬇️📰 箭頭指著左邊「正在看報紙」的先生' },
+      { key: 'B', text: '（B）⬇️🧥 箭頭指著中間「站在看報紙旁邊、手拿大衣」的先生' },
+      { key: 'C', text: '（C）⬇️📱 箭頭指著右邊「正在講手機電話」的先生' }
+    ],
+    answer: 'B'
+  },
+
+  // ================= 第三部分：對話理解 41 ~ 50 題 (原卷四選一文字) =================
+  {
+    id: 41, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）晚上可以去哪兒玩' },
+      { key: 'B', text: '（B）有名的大樓在哪裡' },
+      { key: 'C', text: '（C）這位小姐要去哪兒玩' },
+      { key: 'D', text: '（D）這附近有什麼好吃的東西' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 42, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）因為那裡的服務很不錯' },
+      { key: 'B', text: '（B）因為那裡的菜天天不同' },
+      { key: 'C', text: '（C）因為小朋友想吃中國菜' },
+      { key: 'D', text: '（D）因為想讓客人吃中國菜' }
+    ],
+    answer: 'D'
+  },
+  {
+    id: 43, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）要這位先生先排隊' },
+      { key: 'B', text: '（B）要這位先生快去看病' },
+      { key: 'C', text: '（C）告訴這位先生其他掛號方式' },
+      { key: 'D', text: '（D）告訴這位先生怎麼上網掛號' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 44, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）她要搬到附近的郊區' },
+      { key: 'B', text: '（B）她來幫林太太買東西' },
+      { key: 'C', text: '（C）她要送禮物給林太太' },
+      { key: 'D', text: '（D）林太太請她送東西到郊區' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 45, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）因為這支手機不貴' },
+      { key: 'B', text: '（B）因為她想和哥哥一樣' },
+      { key: 'C', text: '（C）因為她喜歡手機裡的音樂' },
+      { key: 'D', text: '（D）因為她哥哥要送她黑色手機' }
+    ],
+    answer: 'C'
+  },
+  {
+    id: 46, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）要回美國去了' },
+      { key: 'B', text: '（B）三天前來美國玩兒' },
+      { key: 'C', text: '（C）想請何小姐跟他一起回去' },
+      { key: 'D', text: '（D）這三天帶著何小姐到處走走' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 47, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）她不想送東西給朋友' },
+      { key: 'B', text: '（B）她不想答應對方的要求' },
+      { key: 'C', text: '（C）她不想讓朋友覺得麻煩' },
+      { key: 'D', text: '（D）她想知道要幫對方帶多少東西' }
+    ],
+    answer: 'B'
+  },
+  {
+    id: 48, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）這位小姐曾經教過張強' },
+      { key: 'B', text: '（B）這位小姐很高興看見張強' },
+      { key: 'C', text: '（C）張強對這位小姐印象深刻' },
+      { key: 'D', text: '（D）張強希望能和這位小姐一起上課' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 49, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）早點出門比較安全' },
+      { key: 'B', text: '（B）晚上去爬山很危險' },
+      { key: 'C', text: '（C）等到星期六再決定' },
+      { key: 'D', text: '（D）這種季節最好別爬山' }
+    ],
+    answer: 'A'
+  },
+  {
+    id: 50, part: '第三部分：對話理解',
+    options: [
+      { key: 'A', text: '（A）她的生日快到了' },
+      { key: 'B', text: '（B）她快要四十歲了' },
+      { key: 'C', text: '（C）老師的年紀比她大' },
+      { key: 'D', text: '（D）老師已經四十歲了' }
+    ],
+    answer: 'C'
+  }
+];
+
+/********************************************************************
+ * 2. 判斷開啟身分：老師端 vs 學生端 (?room=xxx)
+ ********************************************************************/
+const urlParams = new URLSearchParams(window.location.search);
+const roomParam = urlParams.get('room');
+const appEl = document.getElementById('app');
+
+if (roomParam) {
+  initStudentApp(roomParam);
+} else {
+  initTeacherApp();
+}
+
+/********************************************************************
+ * 3. 老師操作端 (Teacher Console)
+ ********************************************************************/
+function initTeacherApp() {
+  const state = {
+    roomId: 'quiz-' + Math.random().toString(36).substring(2, 8),
+    peer: null,
+    phase: 'LOBBY', // LOBBY | QUESTION | RESULT | FINAL
+    currentIndex: 0, // 0 ~ 49
+    durationSetting: 30, // 5 ~ 300 秒
+    isInfinite: false,   // 無限制作答時間
+    remainingTime: 30,
+    questionStartTime: null,
+    timerInterval: null,
+    hidePart1OptionText: false, // 可選：第1~10題是否隱藏選項句子只顯示 (A)(B)(C)
+    students: {} // { studentId: { id, name, conn, online, answers: { [qId]: { choice, timeMs } } } }
+  };
+
+  state.peer = new Peer(state.roomId);
+  state.peer.on('open', () => renderTeacher());
+  state.peer.on('error', (err) => {
+    console.error(err);
+    alert('網路連線伺服器異常，請重新整理網頁：' + err.type);
+  });
+
+  state.peer.on('connection', (conn) => {
+    conn.on('data', (data) => handleStudentData(conn, data));
+    conn.on('close', () => {
+      if (conn.studentId && state.students[conn.studentId]) {
+        state.students[conn.studentId].online = false;
+        renderTeacher();
+      }
+    });
+  });
+
+  function getFormattedOptions(q) {
+    if (q.id <= 10 && state.hidePart1OptionText) {
+      return q.options.map(o => ({ key: o.key, text: `（${o.key}）` }));
+    }
+    return q.options;
+  }
+
+  function handleStudentData(conn, data) {
+    if (data.type === 'JOIN') {
+      const sid = data.studentId;
+      conn.studentId = sid;
+      if (!state.students[sid]) {
+        state.students[sid] = {
+          id: sid,
+          name: data.name.trim() || '匿名學生',
+          conn: conn,
+          online: true,
+          answers: {}
+        };
+      } else {
+        state.students[sid].name = data.name.trim() || state.students[sid].name;
+        state.students[sid].conn = conn;
+        state.students[sid].online = true;
+      }
+      sendSyncToStudent(state.students[sid]);
+      renderTeacher();
+    } else if (data.type === 'SUBMIT_ANSWER') {
+      if (state.phase !== 'QUESTION') return;
+      const q = QUESTIONS[state.currentIndex];
+      const student = state.students[data.studentId];
+      if (!student) return;
+      // 學生確定送出後即鎖定，不可再做更改
+      if (student.answers[q.id]) return;
+
+      const timeMs = Math.max(100, Date.now() - state.questionStartTime);
+      student.answers[q.id] = {
+        choice: data.choice,
+        timeMs: timeMs
+      };
+      sendSyncToStudent(student);
+      renderTeacher();
+    }
+  }
+
+  function broadcastSync() {
+    Object.values(state.students).forEach(st => sendSyncToStudent(st));
+  }
+
+  function sendSyncToStudent(st) {
+    if (!st.conn || !st.conn.open) return;
+    const q = QUESTIONS[state.currentIndex];
+    const myAns = st.answers[q.id] || null;
+
+    const payload = {
+      type: 'SYNC',
+      phase: state.phase,
+      qId: q.id,
+      part: q.part,
+      promptCard: q.promptCard || null,
+      options: getFormattedOptions(q),
+      isInfinite: state.isInfinite,
+      remainingTime: state.remainingTime,
+      myAnswer: myAns
+    };
+
+    if (state.phase === 'RESULT') {
+      payload.correctAnswer = q.answer;
+    }
+
+    if (state.phase === 'FINAL') {
+      const leaderboard = calculateFinalLeaderboard();
+      const me = leaderboard.find(x => x.id === st.id);
+      payload.finalStats = me || { score: 0, correctCount: 0, wrongCount: QUESTIONS.length };
+    }
+
+    st.conn.send(payload);
+  }
+
+  function clearTimer() {
+    if (state.timerInterval) {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+    }
+  }
+
+  // 切換題目並立即啟動學生手機倒數計時
+  function startQuestion(index) {
+    clearTimer();
+    state.currentIndex = index;
+    state.phase = 'QUESTION';
+    state.remainingTime = state.durationSetting;
+    state.questionStartTime = Date.now();
+
+    if (!state.isInfinite) {
+      state.timerInterval = setInterval(() => {
+        state.remainingTime--;
+        broadcastTick();
+        const el = document.getElementById('teacher-timer-display');
+        if (el) el.textContent = state.remainingTime + ' 秒';
+
+        if (state.remainingTime <= 0) {
+          stopQuestionNow();
+        }
+      }, 1000);
+    }
+    broadcastSync();
+    renderTeacher();
+  }
+
+  function broadcastTick() {
+    Object.values(state.students).forEach(st => {
+      if (st.conn && st.conn.open) {
+        st.conn.send({
+          type: 'TICK',
+          remainingTime: state.remainingTime,
+          isInfinite: state.isInfinite
+        });
+      }
+    });
+  }
+
+  // 老師從操作端重設秒數
+  window.resetTimerNow = () => {
+    if (state.phase !== 'QUESTION') return;
+    clearTimer();
+    state.remainingTime = state.durationSetting;
+    if (!state.isInfinite) {
+      state.timerInterval = setInterval(() => {
+        state.remainingTime--;
+        broadcastTick();
+        const el = document.getElementById('teacher-timer-display');
+        if (el) el.textContent = state.remainingTime + ' 秒';
+        if (state.remainingTime <= 0) {
+          stopQuestionNow();
+        }
+      }, 1000);
+    }
+    broadcastSync();
+    renderTeacher();
+  };
+
+  // 老師立即停止倒數 -> 進入該題排名畫面
+  window.stopQuestionNow = () => {
+    clearTimer();
+    state.phase = 'RESULT';
+    broadcastSync();
+    renderTeacher();
+  };
+
+  // 排名畫面：進入下一題按鈕
+  window.goNextQuestion = () => {
+    if (state.currentIndex + 1 < QUESTIONS.length) {
+      startQuestion(state.currentIndex + 1);
+    } else {
+      showFinalResults();
+    }
+  };
+
+  window.jumpToQuestion = (idx) => {
+    startQuestion(Number(idx));
+  };
+
+  window.showFinalResults = () => {
+    clearTimer();
+    state.phase = 'FINAL';
+    broadcastSync();
+    renderTeacher();
+  };
+
+  window.backToLobby = () => {
+    clearTimer();
+    state.phase = 'LOBBY';
+    broadcastSync();
+    renderTeacher();
+  };
+
+  // 後台隨時調整作答時間 (5~300秒)
+  window.updateDurationSetting = (val) => {
+    const sec = Math.min(300, Math.max(5, Number(val) || 30));
+    state.durationSetting = sec;
+    if (state.phase !== 'QUESTION') {
+      state.remainingTime = sec;
+    }
+    renderTeacher();
+  };
+
+  // 後台隨時切換無限制作答時間
+  window.toggleInfiniteTime = (checked) => {
+    state.isInfinite = checked;
+    if (state.phase === 'QUESTION') {
+      if (checked) {
+        clearTimer();
+      } else {
+        window.resetTimerNow();
+        return;
+      }
+      broadcastSync();
+    }
+    renderTeacher();
+  };
+
+  window.togglePart1TextMode = (checked) => {
+    state.hidePart1OptionText = checked;
+    if (state.phase === 'QUESTION') broadcastSync();
+    renderTeacher();
+  };
+
+  function calculateFinalLeaderboard() {
+    const totalQ = QUESTIONS.length; // 50 題
+    const scorePerQ = 100 / totalQ;  // 每題 2 分，滿分 100 分
+    const list = Object.values(state.students).map(st => {
+      let correctCount = 0;
+      let totalTimeMs = 0;
+      QUESTIONS.forEach(q => {
+        const ans = st.answers[q.id];
+        if (ans) {
+          totalTimeMs += ans.timeMs;
+          if (ans.choice === q.answer) {
+            correctCount++;
+          }
+        }
+      });
+      const wrongCount = totalQ - correctCount;
+      const score = Math.round(correctCount * scorePerQ * 10) / 10;
+      return {
+        id: st.id,
+        name: st.name,
+        correctCount,
+        wrongCount,
+        score,
+        totalTimeMs
+      };
+    });
+
+    list.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.totalTimeMs - b.totalTimeMs;
+    });
+    return list;
+  }
+
+  function renderTeacher() {
+    const studentList = Object.values(state.students);
+    const joinUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomId}`;
+    const isLocalFile = window.location.protocol === 'file:';
+    const currentQ = QUESTIONS[state.currentIndex];
+
+    const currentSubmissions = [];
+    studentList.forEach(st => {
+      if (st.answers[currentQ.id]) {
+        currentSubmissions.push({
+          name: st.name,
+          choice: st.answers[currentQ.id].choice,
+          timeMs: st.answers[currentQ.id].timeMs
+        });
+      }
+    });
+
+    appEl.innerHTML = `
+      <!-- 頂部導覽列 -->
+      <header class="bg-white rounded-2xl shadow-sm p-4 mb-4 flex flex-wrap items-center justify-between gap-4 border border-slate-200">
+        <div class="flex items-center gap-3">
+          <div class="bg-indigo-600 text-white font-bold px-3 py-1.5 rounded-xl text-base">老師操作端</div>
+          <div>
+            <h1 class="font-bold text-lg md:text-xl text-slate-800">華語聽力互動測驗 (共 50 題・單題逐題呈現)</h1>
+            <p class="text-xs text-slate-500">房間代碼：<span class="font-mono font-semibold text-indigo-600">${state.roomId}</span> ｜ 已連線學生：<span class="font-bold text-emerald-600">${studentList.length}</span> 人</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          ${state.phase !== 'LOBBY' ? `
+            <button onclick="backToLobby()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs md:text-sm font-semibold transition">
+              🏠 返回待機大廳 (QR Code)
+            </button>
+            <button onclick="showFinalResults()" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs md:text-sm font-semibold shadow-sm transition">
+              🏆 結束測驗查看最終成績
+            </button>
+          ` : ''}
+        </div>
+      </header>
+
+      ${isLocalFile ? `
+        <div class="bg-amber-50 border-l-4 border-amber-500 p-3.5 rounded-xl mb-4 text-xs md:text-sm text-amber-900">
+          <strong>💡 提醒：</strong> 目前是從電腦本機檔案直接開啟 (<code>file://</code>)。要讓學生手機掃描 QR Code 連進來，請把此 <code>index.html</code> 拖曳上傳到免費的 <a href="https://app.netlify.com/drop" target="_blank" class="underline font-bold">Netlify Drop</a> 或 GitHub Pages 即可產生公開網址！
+        </div>
+      ` : ''}
+
+      <!-- 後台時間控制列：隨時可調 5秒~300秒 或 無限制作答時間 -->
+      <section class="bg-white rounded-2xl shadow-sm p-4 mb-4 border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-700">⏱️ 作答時間：</span>
+              <input type="range" min="5" max="300" step="5" value="${state.durationSetting}"
+                ${state.isInfinite ? 'disabled' : ''}
+                onchange="updateDurationSetting(this.value)"
+                oninput="document.getElementById('dur-num').value = this.value"
+                class="w-28 md:w-40 accent-indigo-600 cursor-pointer" />
+              <input id="dur-num" type="number" min="5" max="300" value="${state.durationSetting}"
+                ${state.isInfinite ? 'disabled' : ''}
+                onchange="updateDurationSetting(this.value)"
+                class="w-16 px-2 py-1 border border-slate-300 rounded-lg text-center font-bold text-indigo-700 text-sm" />
+              <span class="text-xs text-slate-600">秒 (5~300秒)</span>
+            </div>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-xl hover:bg-slate-200 transition">
+              <input type="checkbox" ${state.isInfinite ? 'checked' : ''} onchange="toggleInfiniteTime(this.checked)" class="w-4 h-4 accent-indigo-600" />
+              <span class="text-xs md:text-sm font-semibold text-slate-800">∞ 無限制作答時間</span>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer bg-indigo-50 px-3 py-1.5 rounded-xl hover:bg-indigo-100 transition">
+              <input type="checkbox" ${state.hidePart1OptionText ? 'checked' : ''} onchange="togglePart1TextMode(this.checked)" class="w-4 h-4 accent-indigo-600" />
+              <span class="text-xs font-semibold text-indigo-900">第1~10題隱藏選項文字(只顯示A/B/C)</span>
+            </label>
+          </div>
+
+          <!-- 題目跳選器 -->
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-500">切換題號：</span>
+            <select onchange="jumpToQuestion(this.value)" class="px-3 py-1.5 border border-slate-300 rounded-xl text-sm font-semibold bg-white">
+              ${QUESTIONS.map((q, idx) => `
+                <option value="${idx}" ${idx === state.currentIndex ? 'selected' : ''}>
+                  第 ${q.id} 題
+                </option>
+              `).join('')}
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 主內容區 -->
+      ${state.phase === 'LOBBY' ? renderLobbyView(joinUrl, studentList) : ''}
+      ${state.phase === 'QUESTION' ? renderQuestionView(currentQ, studentList, currentSubmissions) : ''}
+      ${state.phase === 'RESULT' ? renderResultView(currentQ, studentList, currentSubmissions) : ''}
+      ${state.phase === 'FINAL' ? renderFinalView() : ''}
+    `;
+
+    if (state.phase === 'LOBBY') {
+      const qrBox = document.getElementById('qrcode-box');
+      if (qrBox) {
+        qrBox.innerHTML = '';
+        new QRCode(qrBox, {
+          text: joinUrl,
+          width: 220,
+          height: 220,
+          colorDark: '#1e1b4b',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+  }
+
+  // 1. 待機大廳
+  function renderLobbyView(joinUrl, studentList) {
+    return `
+      <div class="grid md:grid-cols-12 gap-5">
+        <div class="md:col-span-5 bg-white rounded-2xl shadow-sm p-6 border border-slate-200 flex flex-col items-center text-center">
+          <span class="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-bold mb-2">學生掃描加入</span>
+          <h2 class="text-xl font-extrabold text-slate-800 mb-4">掃描 QR Code 進入待機大廳</h2>
+          <div id="qrcode-box" class="p-4 bg-white border-2 border-indigo-100 rounded-2xl shadow-inner mb-3"></div>
+          <p class="text-[11px] text-slate-400 break-all mb-3">${joinUrl}</p>
+          <button onclick="navigator.clipboard.writeText('${joinUrl}'); alert('已複製連結！')"
+            class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
+            📋 複製學生作答連結
+          </button>
+        </div>
+
+        <div class="md:col-span-7 bg-white rounded-2xl shadow-sm p-6 border border-slate-200 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-xl font-extrabold text-slate-800">👨‍🎓 待機大廳名單 (${studentList.length} 人)</h2>
+              <span class="text-xs text-emerald-600 font-semibold animate-pulse">● 等待學生輸入名字加入...</span>
+            </div>
+
+            ${studentList.length === 0 ? `
+              <div class="py-16 text-center text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl text-sm">
+                尚無學生進入，請學生掃描 QR Code 並輸入自己的名字
+              </div>
+            ` : `
+              <div class="flex flex-wrap gap-2.5 max-h-72 overflow-y-auto p-1">
+                ${studentList.map(st => `
+                  <div class="px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 border ${st.online ? 'bg-indigo-50 border-indigo-200 text-indigo-900' : 'bg-slate-100 border-slate-200 text-slate-400'}">
+                    <span class="w-2 h-2 rounded-full ${st.online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+                    ${escapeHtml(st.name)}
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-xs text-slate-500">準備好音檔後即可開始第 1 題</span>
+            <button onclick="jumpToQuestion(0)" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-2xl shadow-md text-base transition">
+              ▶️ 開始第 1 題
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 2. 單題作答中畫面 (一次只出現這一題！)
+  function renderQuestionView(q, studentList, submissions) {
+    const shownOptions = getFormattedOptions(q);
+    return `
+      <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <span class="text-xs font-bold px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg">${q.part}</span>
+            <h2 class="text-3xl font-black text-slate-900 mt-2">第 ${q.id} 題 <span class="text-base font-normal text-slate-400">/ 共 50 題</span></h2>
+          </div>
+
+          <!-- 倒數計時顯示 + 重設秒數 + 立即停止倒數 -->
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="px-5 py-3 rounded-2xl bg-slate-900 text-white text-center min-w-[140px]">
+              <div class="text-[11px] text-slate-400">作答倒數計時</div>
+              <div id="teacher-timer-display" class="text-2xl font-black text-amber-400">
+                ${state.isInfinite ? '∞ 無限制' : state.remainingTime + ' 秒'}
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <button onclick="resetTimerNow()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs md:text-sm shadow-sm transition">
+                🔄 重設秒數
+              </button>
+              <button onclick="stopQuestionNow()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs md:text-sm shadow-sm transition">
+                ⏹️ 立即停止倒數 (看本題排名)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 若為第 1~10 題顯示單題題目情境卡 -->
+        ${q.promptCard ? `
+          <div class="p-6 rounded-2xl bg-indigo-50/60 border-2 border-indigo-100 text-center">
+            <div class="text-5xl mb-2">${q.promptCard.emoji}</div>
+            <div class="text-lg font-extrabold text-slate-800">${escapeHtml(q.promptCard.desc)}</div>
+          </div>
+        ` : ''}
+
+        <!-- 該題選項 (只顯示當前這一題) -->
+        <div class="grid sm:grid-cols-2 gap-3.5">
+          ${shownOptions.map(opt => `
+            <div class="p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 font-extrabold text-lg text-slate-800">
+              ${escapeHtml(opt.text)}
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- 學生即時送出狀態 -->
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="font-bold text-sm text-slate-700">📊 已確定送出：<span class="text-indigo-600 text-lg">${submissions.length}</span> / ${studentList.length} 人</span>
+            <span class="text-xs text-slate-400">（作答期間隱藏選項分布，倒數結束後公布排名）</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${studentList.map(st => {
+              const done = Boolean(st.answers[q.id]);
+              return `
+                <span class="px-3 py-1 rounded-xl text-xs font-bold border ${done ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-white border-slate-200 text-slate-400'}">
+                  ${done ? '✅' : '⏳'} ${escapeHtml(st.name)}
+                </span>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 3. 每一題結束後的排名畫面 (各選項誰選、最快、最慢、進入下一題按鈕)
+  function renderResultView(q, studentList, submissions) {
+    const sortedBySpeed = [...submissions].sort((a, b) => a.timeMs - b.timeMs);
+    const fastest = sortedBySpeed.length > 0 ? sortedBySpeed[0] : null;
+    const slowest = sortedBySpeed.length > 0 ? sortedBySpeed[sortedBySpeed.length - 1] : null;
+    const unanswered = studentList.filter(st => !st.answers[q.id]);
+
+    return `
+      <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200 space-y-6">
+        <!-- 標題與「進入下一題」按鈕 -->
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">📊 本題排名與作答分布</span>
+            <h2 class="text-2xl md:text-3xl font-black text-slate-900 mt-1">
+              第 ${q.id} 題結果
+              <span class="ml-2 text-xl font-extrabold text-emerald-600">（正確答案：${q.answer}）</span>
+            </h2>
+          </div>
+
+          <div>
+            ${state.currentIndex + 1 < QUESTIONS.length ? `
+              <button onclick="goNextQuestion()" class="px-7 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl shadow-lg text-lg transition flex items-center gap-2">
+                進入下一題 (第 ${q.id + 1} 題) ➡️
+              </button>
+            ` : `
+              <button onclick="showFinalResults()" class="px-7 py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl shadow-lg text-lg transition">
+                🏆 查看最終成績排行榜
+              </button>
+            `}
+          </div>
+        </div>
+
+        <!-- 作答最快 & 最慢學生 -->
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="p-5 rounded-2xl bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 flex items-center gap-4">
+            <div class="text-4xl">⚡</div>
+            <div>
+              <div class="text-xs font-bold text-amber-700">作答速度最快的學生</div>
+              ${fastest ? `
+                <div class="text-2xl font-black text-slate-900 mt-0.5">${escapeHtml(fastest.name)}</div>
+                <div class="text-sm font-semibold text-amber-800">耗時 ${(fastest.timeMs / 1000).toFixed(2)} 秒（選擇 ${fastest.choice}）</div>
+              ` : `<div class="text-base font-bold text-slate-400 mt-1">本題無人作答</div>`}
+            </div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-gradient-to-r from-sky-50 to-slate-50 border border-sky-200 flex items-center gap-4">
+            <div class="text-4xl">🐢</div>
+            <div>
+              <div class="text-xs font-bold text-sky-700">作答速度最慢的學生</div>
+              ${slowest ? `
+                <div class="text-2xl font-black text-slate-900 mt-0.5">${escapeHtml(slowest.name)}</div>
+                <div class="text-sm font-semibold text-sky-800">耗時 ${(slowest.timeMs / 1000).toFixed(2)} 秒（選擇 ${slowest.choice}）</div>
+              ` : `<div class="text-base font-bold text-slate-400 mt-1">本題無人作答</div>`}
+            </div>
+          </div>
+        </div>
+
+        <!-- 各個選項有哪些學生選擇 -->
+        <div>
+          <h3 class="font-extrabold text-slate-800 text-base mb-3">📌 各個選項選擇的學生名單：</h3>
+          <div class="grid sm:grid-cols-2 gap-4">
+            ${q.options.map(opt => {
+              const pickers = submissions
+                .filter(s => s.choice === opt.key)
+                .sort((a, b) => a.timeMs - b.timeMs);
+              const isCorrect = opt.key === q.answer;
+              return `
+                <div class="p-4 rounded-2xl border-2 ${isCorrect ? 'border-emerald-500 bg-emerald-50/50' : 'border-slate-200 bg-slate-50'}">
+                  <div class="flex items-center justify-between gap-2 mb-3">
+                    <span class="font-extrabold text-base ${isCorrect ? 'text-emerald-900' : 'text-slate-800'}">
+                      ${isCorrect ? '✅ ' : ''}${escapeHtml(opt.text)}
+                    </span>
+                    <span class="shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold ${isCorrect ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">
+                      ${pickers.length} 人
+                    </span>
+                  </div>
+                  ${pickers.length === 0 ? `
+                    <p class="text-xs text-slate-400 italic">沒有學生選此項</p>
+                  ` : `
+                    <div class="flex flex-wrap gap-2">
+                      ${pickers.map(p => `
+                        <span class="px-3 py-1 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 shadow-sm">
+                          ${escapeHtml(p.name)} <span class="text-slate-400 font-normal">(${(p.timeMs / 1000).toFixed(1)}s)</span>
+                        </span>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${unanswered.length > 0 ? `
+            <div class="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+              <strong>⚠️ 本題未作答 (${unanswered.length} 人)：</strong>
+              ${unanswered.map(u => escapeHtml(u.name)).join('、')}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  // 4. 測驗結束最終成績排行榜 (顯示所有人分數與一共錯了幾題)
+  function renderFinalView() {
+    const leaderboard = calculateFinalLeaderboard();
+    const totalQ = QUESTIONS.length;
+
+    return `
+      <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200">
+        <div class="pb-5 border-b border-slate-200">
+          <span class="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-bold">🏁 測驗結束</span>
+          <h2 class="text-3xl font-black text-slate-900 mt-1">🏆 最終成績排行榜</h2>
+          <p class="text-sm text-slate-500 mt-1">總題數：${totalQ} 題（滿分 100 分，每題 2 分）</p>
+        </div>
+
+        ${leaderboard.length === 0 ? `
+          <div class="py-12 text-center text-slate-400">尚無學生成績紀錄</div>
+        ` : `
+          <div class="overflow-x-auto mt-5">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-sm font-extrabold border-b border-slate-200">
+                  <th class="py-3.5 px-4 rounded-tl-xl">排名</th>
+                  <th class="py-3.5 px-4">學生姓名</th>
+                  <th class="py-3.5 px-4">最終分數</th>
+                  <th class="py-3.5 px-4">答對題數</th>
+                  <th class="py-3.5 px-4 text-rose-600">一共錯了幾題</th>
+                  <th class="py-3.5 px-4 rounded-tr-xl">總作答耗時</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-sm">
+                ${leaderboard.map((st, idx) => {
+                  const medal = idx === 0 ? '🥇 1' : idx === 1 ? '🥈 2' : idx === 2 ? '🥉 3' : (idx + 1);
+                  return `
+                    <tr class="hover:bg-indigo-50/40 transition">
+                      <td class="py-3.5 px-4 font-black text-base">${medal}</td>
+                      <td class="py-3.5 px-4 font-bold text-slate-900 text-base">${escapeHtml(st.name)}</td>
+                      <td class="py-3.5 px-4 font-black text-lg text-indigo-700">${st.score} 分</td>
+                      <td class="py-3.5 px-4 font-bold text-emerald-600">${st.correctCount} 題</td>
+                      <td class="py-3.5 px-4 font-extrabold text-rose-600">一共錯了 ${st.wrongCount} 題</td>
+                      <td class="py-3.5 px-4 text-slate-500">${(st.totalTimeMs / 1000).toFixed(1)} 秒</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  renderTeacher();
+}
+
+/********************************************************************
+ * 4. 學生手機端 (Student Mobile App)
+ ********************************************************************/
+function initStudentApp(roomId) {
+  let savedId = sessionStorage.getItem('student_uid');
+  if (!savedId) {
+    savedId = 'st-' + Math.random().toString(36).substring(2, 10);
+    sessionStorage.setItem('student_uid', savedId);
+  }
+
+  const sState = {
+    studentId: savedId,
+    name: sessionStorage.getItem('student_name') || '',
+    joined: false,
+    connecting: false,
+    connError: '',
+    peer: null,
+    conn: null,
+    phase: 'LOBBY',
+    qId: 1,
+    part: '',
+    promptCard: null,
+    options: [],
+    isInfinite: false,
+    remainingTime: 0,
+    selectedChoice: null,
+    submittedAnswer: null,
+    correctAnswer: null,
+    finalStats: null
+  };
+
+  window.studentJoinRoom = (e) => {
+    e.preventDefault();
+    const input = document.getElementById('student-name-input');
+    const name = input ? input.value.trim() : '';
+    if (!name) {
+      alert('請輸入您的名字！');
+      return;
+    }
+    sState.name = name;
+    sessionStorage.setItem('student_name', name);
+    sState.connecting = true;
+    sState.connError = '';
+    renderStudent();
+
+    sState.peer = new Peer();
+    sState.peer.on('open', () => {
+      const conn = sState.peer.connect(roomId, { reliable: true });
+      sState.conn = conn;
+
+      conn.on('open', () => {
+        sState.connecting = false;
+        sState.joined = true;
+        conn.send({
+          type: 'JOIN',
+          studentId: sState.studentId,
+          name: sState.name
+        });
+        renderStudent();
+      });
+
+      conn.on('data', (data) => {
+        if (data.type === 'SYNC') {
+          const isNewQuestion = sState.qId !== data.qId || (sState.phase !== 'QUESTION' && data.phase === 'QUESTION');
+          sState.phase = data.phase;
+          sState.qId = data.qId;
+          sState.part = data.part;
+          sState.promptCard = data.promptCard || null;
+          sState.options = data.options || [];
+          sState.isInfinite = data.isInfinite;
+          sState.remainingTime = data.remainingTime;
+          sState.submittedAnswer = data.myAnswer || null;
+          sState.correctAnswer = data.correctAnswer || null;
+          sState.finalStats = data.finalStats || null;
+
+          if (isNewQuestion && !sState.submittedAnswer) {
+            sState.selectedChoice = null;
+          }
+          renderStudent();
+        } else if (data.type === 'TICK') {
+          sState.remainingTime = data.remainingTime;
+          sState.isInfinite = data.isInfinite;
+          const el = document.getElementById('student-timer-num');
+          if (el) {
+            el.textContent = sState.isInfinite ? '∞ 無限時' : sState.remainingTime + ' 秒';
+          }
+        }
+      });
+
+      conn.on('close', () => {
+        sState.connError = '與老師端的連線已中斷，請重新整理網頁。';
+        sState.joined = false;
+        renderStudent();
+      });
+    });
+
+    sState.peer.on('error', (err) => {
+      sState.connecting = false;
+      sState.connError = '無法連線至測驗房間（請確認老師畫面仍在開啟狀態）：' + err.type;
+      renderStudent();
+    });
+  };
+
+  window.selectOption = (key) => {
+    if (sState.submittedAnswer) return;
+    if (!sState.isInfinite && sState.remainingTime <= 0) return;
+    sState.selectedChoice = key;
+    renderStudent();
+  };
+
+  // 確定答案並送出，送出後立即鎖定無法更改
+  window.confirmSubmitAnswer = () => {
+    if (!sState.selectedChoice || sState.submittedAnswer) return;
+    if (!sState.conn || !sState.conn.open) return;
+
+    sState.submittedAnswer = { choice: sState.selectedChoice };
+    sState.conn.send({
+      type: 'SUBMIT_ANSWER',
+      studentId: sState.studentId,
+      choice: sState.selectedChoice
+    });
+    renderStudent();
+  };
+
+  function renderStudent() {
+    // 掃描 QR Code 後進入待機大廳輸入名字
+    if (!sState.joined) {
+      appEl.innerHTML = `
+        <div class="max-w-md mx-auto mt-10 bg-white rounded-3xl shadow-lg p-7 border border-slate-200">
+          <div class="text-center mb-6">
+            <div class="inline-block p-3 bg-indigo-100 text-indigo-700 rounded-2xl text-3xl mb-2">📱</div>
+            <h1 class="text-2xl font-black text-slate-900">進入待機大廳</h1>
+            <p class="text-sm text-slate-500 mt-1">請輸入您的名字開始進行測驗</p>
+          </div>
+
+          ${sState.connError ? `
+            <div class="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold">
+              ${escapeHtml(sState.connError)}
+            </div>
+          ` : ''}
+
+          <form onsubmit="studentJoinRoom(event)" class="space-y-4">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1">您的名字</label>
+              <input id="student-name-input" type="text" maxlength="20" required
+                placeholder="請輸入名字..." value="${escapeHtml(sState.name)}"
+                class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-300 focus:border-indigo-600 focus:outline-none text-lg font-bold text-center" />
+            </div>
+            <button type="submit" ${sState.connecting ? 'disabled' : ''}
+              class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white font-black rounded-2xl text-lg shadow-md transition">
+              ${sState.connecting ? '正在進入大廳...' : '✅ 進入待機大廳'}
+            </button>
+          </form>
+        </div>
+      `;
+      return;
+    }
+
+    const headerBar = `
+      <div class="max-w-md mx-auto mb-4 bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span class="font-extrabold text-slate-800">${escapeHtml(sState.name)}</span>
+        </div>
+        <span class="text-xs font-bold text-slate-400">連線中</span>
+      </div>
+    `;
+
+    // 待機大廳等待出題
+    if (sState.phase === 'LOBBY') {
+      appEl.innerHTML = headerBar + `
+        <div class="max-w-md mx-auto bg-white rounded-3xl shadow-md p-8 text-center border border-slate-200">
+          <div class="text-5xl mb-4 animate-bounce">🎧</div>
+          <h2 class="text-2xl font-black text-slate-800 mb-2">已在待機大廳準備就緒</h2>
+          <p class="text-slate-500 text-sm">請仔細聽老師播放題目音檔，老師切換題目後，手機畫面會立刻出現該題答案選項並開始倒數。</p>
+        </div>
+      `;
+      return;
+    }
+
+    // 單題作答畫面 (手機只會出現當前這一題的選項)
+    if (sState.phase === 'QUESTION') {
+      const locked = Boolean(sState.submittedAnswer);
+      const timeUp = !sState.isInfinite && sState.remainingTime <= 0;
+
+      appEl.innerHTML = headerBar + `
+        <div class="max-w-md mx-auto bg-white rounded-3xl shadow-md p-6 border border-slate-200">
+          <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+            <div>
+              <div class="text-[11px] font-bold text-indigo-600">${escapeHtml(sState.part)}</div>
+              <div class="text-2xl font-black text-slate-900">第 ${sState.qId} 題</div>
+            </div>
+            <div class="px-4 py-2 rounded-2xl bg-slate-900 text-amber-400 font-black text-xl" id="student-timer-num">
+              ${sState.isInfinite ? '∞ 無限時' : sState.remainingTime + ' 秒'}
+            </div>
+          </div>
+
+          ${sState.promptCard ? `
+            <div class="mb-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-center">
+              <div class="text-4xl mb-1">${sState.promptCard.emoji}</div>
+              <div class="text-sm font-bold text-slate-700">${escapeHtml(sState.promptCard.desc)}</div>
+            </div>
+          ` : ''}
+
+          ${locked ? `
+            <div class="py-8 text-center">
+              <div class="text-5xl mb-3">🔒</div>
+              <h3 class="text-xl font-black text-emerald-700">答案已送出，無法再更改！</h3>
+              <p class="text-slate-600 font-bold mt-2">您選擇了：<span class="text-2xl text-indigo-600 font-black">${escapeHtml(sState.submittedAnswer.choice)}</span></p>
+              <p class="text-xs text-slate-400 mt-4">等待本題結束公布排名...</p>
+            </div>
+          ` : timeUp ? `
+            <div class="py-8 text-center">
+              <div class="text-5xl mb-3">⏰</div>
+              <h3 class="text-xl font-black text-rose-600">作答時間已到！</h3>
+            </div>
+          ` : `
+            <div class="space-y-3 mb-6">
+              ${sState.options.map(opt => {
+                const isSelected = sState.selectedChoice === opt.key;
+                return `
+                  <button type="button" onclick="selectOption('${opt.key}')"
+                    class="option-btn w-full text-left p-4 rounded-2xl border-2 font-extrabold text-base transition flex items-center justify-between gap-2 ${
+                      isSelected
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-indigo-200 selected'
+                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                    }">
+                    <span>${escapeHtml(opt.text)}</span>
+                    ${isSelected ? '<span class="text-indigo-600 text-xl shrink-0">✔</span>' : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <button type="button" onclick="confirmSubmitAnswer()" ${!sState.selectedChoice ? 'disabled' : ''}
+              class="w-full py-4 rounded-2xl font-black text-lg shadow-lg transition ${
+                sState.selectedChoice
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+              }">
+              ${sState.selectedChoice ? `確定送出 (${sState.selectedChoice}) — 送出後不可改` : '請先點選一個答案'}
+            </button>
+          `}
+        </div>
+      `;
+      return;
+    }
+
+    // 單題排名等待下一題畫面
+    if (sState.phase === 'RESULT') {
+      const myChoice = sState.submittedAnswer ? sState.submittedAnswer.choice : null;
+      const isCorrect = myChoice && myChoice === sState.correctAnswer;
+
+      appEl.innerHTML = headerBar + `
+        <div class="max-w-md mx-auto bg-white rounded-3xl shadow-md p-7 text-center border border-slate-200">
+          <div class="text-5xl mb-3">${!myChoice ? '⚠️' : isCorrect ? '🎉' : '💪'}</div>
+          <h2 class="text-2xl font-black text-slate-900 mb-1">第 ${sState.qId} 題結束</h2>
+          <p class="text-lg font-extrabold ${!myChoice ? 'text-amber-600' : isCorrect ? 'text-emerald-600' : 'text-rose-600'}">
+            ${!myChoice ? '本題未作答' : isCorrect ? '答對了！' : '答錯了！'}
+          </p>
+
+          <div class="mt-5 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-sm space-y-1">
+            <div>您的答案：<strong class="text-slate-900">${myChoice || '無'}</strong></div>
+            <div>正確答案：<strong class="text-emerald-600 text-base">${escapeHtml(sState.correctAnswer || '')}</strong></div>
+            ${sState.submittedAnswer && sState.submittedAnswer.timeMs ? `
+              <div class="text-xs text-slate-400">作答耗時：${(sState.submittedAnswer.timeMs / 1000).toFixed(2)} 秒</div>
+            ` : ''}
+          </div>
+          <p class="text-xs text-slate-400 mt-5">請看大螢幕排名，等待老師進入下一題...</p>
+        </div>
+      `;
+      return;
+    }
+
+    // 最終成績單
+    if (sState.phase === 'FINAL') {
+      const stats = sState.finalStats || { score: 0, correctCount: 0, wrongCount: 50 };
+      appEl.innerHTML = headerBar + `
+        <div class="max-w-md mx-auto bg-white rounded-3xl shadow-lg p-7 text-center border border-slate-200">
+          <div class="text-5xl mb-2">🏆</div>
+          <h2 class="text-2xl font-black text-slate-900">測驗結束！您的成績</h2>
+          <div class="my-6 p-6 rounded-3xl bg-indigo-600 text-white shadow-md">
+            <div class="text-sm opacity-80">最終分數</div>
+            <div class="text-5xl font-black mt-1">${stats.score} <span class="text-xl">分</span></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-sm">
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <div class="text-emerald-700 font-bold">答對題數</div>
+              <div class="text-2xl font-black text-emerald-800 mt-1">${stats.correctCount} 題</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+              <div class="text-rose-700 font-bold">一共錯了幾題</div>
+              <div class="text-2xl font-black text-rose-700 mt-1">${stats.wrongCount} 題</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  renderStudent();
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+</script>
+</body>
+</html>
