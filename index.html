@@ -21,7 +21,7 @@
 
 <script>
 /********************************************************************
- * 1. 完整 1 ~ 50 題題庫結構 (全題皆支援上傳圖片與音檔！)
+ * 1. 完整 1 ~ 50 題題庫結構
  ********************************************************************/
 const DEFAULT_QUESTIONS = [
   // 第 1 ~ 10 題
@@ -68,7 +68,7 @@ const DEFAULT_QUESTIONS = [
   { id: 39, part: '第三部分：對話理解', answer: 'A', options: [{ key: 'A', text: '( A )' }, { key: 'B', text: '( B )' }, { key: 'C', text: '( C )' }] },
   { id: 40, part: '第三部分：對話理解', answer: 'B', options: [{ key: 'A', text: '( A )' }, { key: 'B', text: '( B )' }, { key: 'C', text: '( C )' }] },
 
-  // 第 41 ~ 50 題 (現在也完整支援上傳圖片！若有傳圖可顯示圖片，沒傳圖顯示預設文字選項)
+  // 第 41 ~ 50 題
   { id: 41, part: '第三部分：對話理解', answer: 'A', options: [{ key: 'A', text: '（A）晚上可以去哪兒玩' }, { key: 'B', text: '（B）有名的大樓在哪裡' }, { key: 'C', text: '（C）這位小姐要去哪兒玩' }, { key: 'D', text: '（D）這附近有什麼好吃的東西' }] },
   { id: 42, part: '第三部分：對話理解', answer: 'D', options: [{ key: 'A', text: '（A）因為那裡的服務很不錯' }, { key: 'B', text: '（B）因為那裡的菜天天不同' }, { key: 'C', text: '（C）因為小朋友想吃中國菜' }, { key: 'D', text: '（D）因為想讓客人吃中國菜' }] },
   { id: 43, part: '第三部分：對話理解', answer: 'C', options: [{ key: 'A', text: '（A）要這位先生先排隊' }, { key: 'B', text: '（B）要這位先生快去看病' }, { key: 'C', text: '（C）告訴這位先生其他掛號方式' }, { key: 'D', text: '（D）告訴這位先生怎麼上網掛號' }] },
@@ -89,7 +89,7 @@ function saveQuestionsConfig() {
 }
 
 /********************************************************************
- * 2. IndexedDB 本地資料庫 (1~50 題圖片與音檔永久儲存)
+ * 2. IndexedDB 本地資料庫 (維持 v3 名稱，確保您先前上傳的圖音完整保留！)
  ********************************************************************/
 const DB_NAME = 'TOCFL_MediaDB_v3';
 const IMG_STORE = 'images';
@@ -179,7 +179,7 @@ function fileToDataURL(file) {
 }
 
 /********************************************************************
- * 3. GitHub 自動資源探測器 (全面支援 1~50 題音檔與 1~50 題圖片！)
+ * 3. GitHub 自動資源探測器 (1~50 題音檔與圖片)
  ********************************************************************/
 async function checkUrlExists(url) {
   if (window.location.protocol === 'file:') return false;
@@ -241,19 +241,25 @@ if (roomParam) {
 }
 
 /********************************************************************
- * 5. 老師端應用程式 (1~50 題全圖片 & 全音檔支援)
+ * 5. 老師端應用程式 (新增：踢人、同名斷線重連、作答中隨時開 QR Code)
  ********************************************************************/
 async function initTeacherApp() {
   const cachedImages = await dbLoadAll(IMG_STORE).catch(() => ({}));
   const cachedAudios = await dbLoadAll(AUD_STORE).catch(() => ({}));
 
+  // 讓老師重新整理網頁時可沿用同一個房間代碼（避免學生因老師重整而全斷），也可隨時一鍵換新房號
+  let savedRoomId = sessionStorage.getItem('teacher_room_id');
+  if (!savedRoomId) {
+    savedRoomId = 'tocfl-' + Math.random().toString(36).substring(2, 8);
+    sessionStorage.setItem('teacher_room_id', savedRoomId);
+  }
+
   const state = {
-    roomId: 'tocfl-' + Math.random().toString(36).substring(2, 8),
+    roomId: savedRoomId,
     peer: null,
     phase: 'LOBBY', // LOBBY | QUESTION | RESULT | FINAL
     currentIndex: 0,
 
-    // 時間與音檔同步設定
     syncWithAudio: true,
     extraBufferSec: 5,
     durationSetting: 30,
@@ -266,18 +272,20 @@ async function initTeacherApp() {
 
     questionStartTime: null,
     timerInterval: null,
-    hideOptionTextWhenHasImage: false, // 勾選後：只要該題有圖片(1~50任一題)，按鈕自動簡化為 (A)(B)(C)...
+    hideOptionTextWhenHasImage: false,
     students: {},
 
-    questionImages: cachedImages, // 本地圖片 1~50
-    githubImages: {},             // GitHub 圖片 1~50
-    questionAudios: cachedAudios, // 本地音檔 1~50
-    githubAudios: {},             // GitHub 音檔 1~50
+    questionImages: cachedImages,
+    githubImages: {},
+    questionAudios: cachedAudios,
+    githubAudios: {},
     scanningGitHub: false,
 
-    // 彈窗狀態
+    // ★ 新增：作答途中隨時打開的「懸浮 QR Code ＆ 學生管理視窗」（不中斷題目與計時！）
+    showFloatingQrModal: false,
+
     showMediaManager: false,
-    mediaTab: 'IMAGE', // 'AUDIO' | 'IMAGE' | 'ANSWER'
+    mediaTab: 'IMAGE',
     activePasteQId: 1,
     splitterModal: false,
     splitterStartQ: 1,
@@ -285,7 +293,6 @@ async function initTeacherApp() {
     splitterCuts: [0, 20, 40, 60, 80, 100]
   };
 
-  // 背景自動掃描 GitHub 專案內第 1 ~ 50 題所有的音檔與圖片！
   scanGitHubMediaInBackground();
 
   async function scanGitHubMediaInBackground() {
@@ -295,13 +302,9 @@ async function initTeacherApp() {
 
     const tasks = [];
     for (let i = 1; i <= 50; i++) {
-      tasks.push(
-        findGitHubAudioUrl(i).then(url => { if (url) state.githubAudios[i] = url; })
-      );
+      tasks.push(findGitHubAudioUrl(i).then(url => { if (url) state.githubAudios[i] = url; }));
       if (!state.questionImages[i]) {
-        tasks.push(
-          findGitHubImageUrl(i).then(url => { if (url) state.githubImages[i] = url; })
-        );
+        tasks.push(findGitHubImageUrl(i).then(url => { if (url) state.githubImages[i] = url; }));
       }
     }
     await Promise.all(tasks);
@@ -326,7 +329,7 @@ async function initTeacherApp() {
     return new URL(src, window.location.href).href;
   }
 
-  // 全域監聽 Ctrl+V 截圖直接貼上圖片 (1 ~ 50 題全面開放！)
+  // 全域 Ctrl+V 貼圖 (1~50題)
   window.addEventListener('paste', async (e) => {
     const items = e.clipboardData?.items;
     if (!items) return;
@@ -341,38 +344,41 @@ async function initTeacherApp() {
         state.questionImages[targetQId] = dataUrl;
         await dbPut(IMG_STORE, targetQId, dataUrl);
 
-        // 貼完自動跳下一題 (一路從 1 跳到 50！)
-        if (state.showMediaManager && state.activePasteQId < 50) {
-          state.activePasteQId++;
-        }
-        if (state.phase === 'QUESTION' && QUESTIONS[state.currentIndex].id === targetQId) {
-          broadcastSync();
-        }
+        if (state.showMediaManager && state.activePasteQId < 50) state.activePasteQId++;
+        if (state.phase === 'QUESTION' && QUESTIONS[state.currentIndex].id === targetQId) broadcastSync();
         renderTeacher();
         break;
       }
     }
   });
 
-  // PeerJS 即時連線
+  // PeerJS 初始化
   state.peer = new Peer(state.roomId);
   state.peer.on('open', () => renderTeacher());
   state.peer.on('error', (err) => {
+    if (err.type === 'unavailable-id') {
+      // 若房號被佔用自動產生新房號
+      state.roomId = 'tocfl-' + Math.random().toString(36).substring(2, 8);
+      sessionStorage.setItem('teacher_room_id', state.roomId);
+      window.location.reload();
+      return;
+    }
     console.error(err);
-    alert('連線服務異常，請重新整理網頁：' + err.type);
   });
 
   state.peer.on('connection', (conn) => {
     conn.on('data', (data) => handleStudentData(conn, data));
     conn.on('close', () => {
       if (conn.studentId && state.students[conn.studentId]) {
-        state.students[conn.studentId].online = false;
-        renderTeacher();
+        // 只有當關閉的連線是該學生目前的最新連線時，才標記為離線
+        if (state.students[conn.studentId].conn === conn) {
+          state.students[conn.studentId].online = false;
+          renderTeacher();
+        }
       }
     });
   });
 
-  // 若勾選「有圖時簡化按鈕為 (A)(B)(C)...」，則只要該題有圖片，自動把長文字簡化為字母按鈕！
   function getFormattedOptions(q) {
     const hasImg = Boolean(getEffectiveImage(q.id));
     if (hasImg && state.hideOptionTextWhenHasImage) {
@@ -381,29 +387,54 @@ async function initTeacherApp() {
     return q.options;
   }
 
+  // ★ 支援「同 UID 重連」與「同名自動接續作答紀錄」！
   function handleStudentData(conn, data) {
     if (data.type === 'JOIN') {
-      const sid = data.studentId;
-      conn.studentId = sid;
-      if (!state.students[sid]) {
+      const cleanName = (data.name || '').trim() || '匿名學生';
+      let targetStudent = state.students[data.studentId];
+
+      // 如果用新手機/新無痕視窗重掃 QR Code (UID 不同)，但輸入了「相同的名字」，自動幫他接回原本的帳號與成績！
+      if (!targetStudent) {
+        const sameNameStudent = Object.values(state.students).find(
+          s => s.name.toLowerCase() === cleanName.toLowerCase()
+        );
+        if (sameNameStudent) {
+          targetStudent = sameNameStudent;
+        }
+      }
+
+      if (!targetStudent) {
+        // 全新加入的學生
+        const sid = data.studentId;
+        conn.studentId = sid;
         state.students[sid] = {
           id: sid,
-          name: data.name.trim() || '匿名學生',
+          name: cleanName,
           conn: conn,
           online: true,
           answers: {}
         };
+        targetStudent = state.students[sid];
       } else {
-        state.students[sid].name = data.name.trim() || state.students[sid].name;
-        state.students[sid].conn = conn;
-        state.students[sid].online = true;
+        // 斷線重連或同名接續的學生 -> 保留他所有的 answers 作答紀錄！
+        if (targetStudent.conn && targetStudent.conn !== conn && targetStudent.conn.open) {
+          try { targetStudent.conn.close(); } catch {}
+        }
+        conn.studentId = targetStudent.id;
+        targetStudent.name = cleanName;
+        targetStudent.conn = conn;
+        targetStudent.online = true;
       }
-      sendSyncToStudent(state.students[sid]);
+
+      // 告訴學生端他實際綁定的 studentId (確保同名重連後 ID 同步)與當前題目狀態
+      sendSyncToStudent(targetStudent);
       renderTeacher();
+
     } else if (data.type === 'SUBMIT_ANSWER') {
       if (state.phase !== 'QUESTION') return;
       const q = QUESTIONS[state.currentIndex];
-      const student = state.students[data.studentId];
+      const sid = conn.studentId || data.studentId;
+      const student = state.students[sid];
       if (!student || student.answers[q.id]) return;
 
       const timeMs = Math.max(100, Date.now() - state.questionStartTime);
@@ -412,6 +443,39 @@ async function initTeacherApp() {
       renderTeacher();
     }
   }
+
+  // ★ 新增：老師踢除學生功能 (大廳與測驗進行中隨時可踢！)
+  window.kickStudent = (studentId, ev) => {
+    if (ev) ev.stopPropagation();
+    const st = state.students[studentId];
+    if (!st) return;
+
+    if (!confirm(`確定要將「${st.name}」踢出房間嗎？\n（踢除後該生可重新輸入正確名字再次加入）`)) {
+      return;
+    }
+
+    // 傳送被踢除通知給學生手機，讓學生手機立刻退回輸入姓名畫面並清除舊名字
+    if (st.conn && st.conn.open) {
+      try {
+        st.conn.send({
+          type: 'KICKED',
+          message: '您已被老師移出房間，請確認名字無誤後重新加入！'
+        });
+        setTimeout(() => {
+          try { st.conn.close(); } catch {}
+        }, 250);
+      } catch {}
+    }
+
+    delete state.students[studentId];
+    renderTeacher();
+  };
+
+  // ★ 新增：開關「懸浮 QR Code ＆ 學生管理視窗」（不中斷當前作答與音檔！）
+  window.toggleFloatingQrModal = (show) => {
+    state.showFloatingQrModal = show;
+    renderTeacher();
+  };
 
   function broadcastSync() {
     Object.values(state.students).forEach(st => sendSyncToStudent(st));
@@ -424,10 +488,12 @@ async function initTeacherApp() {
 
     const payload = {
       type: 'SYNC',
+      assignedStudentId: st.id,
+      assignedName: st.name,
       phase: state.phase,
       qId: q.id,
       part: q.part,
-      image: getShareableImage(q.id), // 1~50 題只要有圖片都會同步到學生手機！
+      image: getShareableImage(q.id),
       options: getFormattedOptions(q),
       isInfinite: state.isInfinite,
       remainingTime: state.remainingTime,
@@ -455,7 +521,7 @@ async function initTeacherApp() {
     });
   }
 
-  // ==================== 音檔播放與作答時間自動同步引擎 ====================
+  // ==================== 音檔與計時同步控制 ====================
   function stopAudioAndTimer() {
     if (state.timerInterval) {
       clearInterval(state.timerInterval);
@@ -494,10 +560,7 @@ async function initTeacherApp() {
 
     if (!audioSrc && window.location.protocol !== 'file:') {
       const found = await findGitHubAudioUrl(q.id);
-      if (found) {
-        state.githubAudios[q.id] = found;
-        audioSrc = found;
-      }
+      if (found) { state.githubAudios[q.id] = found; audioSrc = found; }
     }
     if (!getEffectiveImage(q.id) && window.location.protocol !== 'file:') {
       const foundImg = await findGitHubImageUrl(q.id);
@@ -576,13 +639,8 @@ async function initTeacherApp() {
 
   window.togglePauseAudio = () => {
     if (!state.currentAudioSrc) return;
-    if (audioPlayer.paused) {
-      audioPlayer.play();
-      state.isAudioPlaying = true;
-    } else {
-      audioPlayer.pause();
-      state.isAudioPlaying = false;
-    }
+    if (audioPlayer.paused) { audioPlayer.play(); state.isAudioPlaying = true; }
+    else { audioPlayer.pause(); state.isAudioPlaying = false; }
     renderTeacher();
   };
 
@@ -606,11 +664,8 @@ async function initTeacherApp() {
   };
 
   window.goNextQuestion = () => {
-    if (state.currentIndex + 1 < QUESTIONS.length) {
-      startQuestion(state.currentIndex + 1);
-    } else {
-      showFinalResults();
-    }
+    if (state.currentIndex + 1 < QUESTIONS.length) startQuestion(state.currentIndex + 1);
+    else showFinalResults();
   };
 
   window.jumpToQuestion = (idx) => startQuestion(Number(idx));
@@ -654,14 +709,13 @@ async function initTeacherApp() {
     renderTeacher();
   };
 
-  // ==================== 音檔、圖片 (1~50題)、答案與題型管理 ====================
+  // ==================== 媒體與答案管理操作 ====================
   window.toggleMediaManager = (show, tab = 'IMAGE') => {
     state.showMediaManager = show;
     if (tab) state.mediaTab = tab;
     renderTeacher();
   };
 
-  // 修改單題標準答案或切換選項數 (方便其他等級考卷使用！)
   window.updateQuestionAnswer = (qIdx, ansKey) => {
     QUESTIONS[qIdx].answer = ansKey;
     saveQuestionsConfig();
@@ -685,14 +739,13 @@ async function initTeacherApp() {
   };
 
   window.resetDefaultQuestions = () => {
-    if (confirm('確定要還原為預設的 50 題選項文字與標準答案嗎？（已上傳的圖片與音檔不會被刪除）')) {
+    if (confirm('確定要還原為預設的 50 題選項文字與標準答案嗎？')) {
       QUESTIONS = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
       saveQuestionsConfig();
       renderTeacher();
     }
   };
 
-  // 音檔上傳 (1~50題)
   window.handleSingleAudioUpload = async (qId, file) => {
     if (!file) return;
     const dataUrl = await fileToDataURL(file);
@@ -725,14 +778,10 @@ async function initTeacherApp() {
       }
     }
     renderTeacher();
-    alert(`已成功匯入並儲存 ${imported} 個題目音檔！`);
+    alert(`已成功匯入 ${imported} 個題目音檔！`);
   };
 
-  // 圖片上傳 (全面開放 1 ~ 50 題！)
-  window.setActivePasteBox = (qId) => {
-    state.activePasteQId = qId;
-    renderTeacher();
-  };
+  window.setActivePasteBox = (qId) => { state.activePasteQId = qId; renderTeacher(); };
 
   window.handleSingleImageUpload = async (qId, file) => {
     if (!file) return;
@@ -760,7 +809,7 @@ async function initTeacherApp() {
   };
 
   window.clearAllLocalImages = async () => {
-    if (!confirm('確定要清空所有儲存在瀏覽器本地的題目圖片嗎？（以便更換新考卷）')) return;
+    if (!confirm('確定要清空所有儲存在瀏覽器本地的題目圖片嗎？')) return;
     for (let i = 1; i <= 50; i++) {
       delete state.questionImages[i];
       await dbDelete(IMG_STORE, i);
@@ -774,8 +823,7 @@ async function initTeacherApp() {
     if (files.length === 0) return;
     files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
-    let nextQ = state.activePasteQId || 1;
-    let imported = 0;
+    let nextQ = state.activePasteQId || 1, imported = 0;
     for (const file of files) {
       const match = file.name.match(/(\d+)/);
       let targetQ = match ? parseInt(match[1], 10) : nextQ;
@@ -789,10 +837,9 @@ async function initTeacherApp() {
     }
     broadcastSync();
     renderTeacher();
-    alert(`已成功批次匯入 ${imported} 張題目圖片 (支援 1~50 題)！`);
+    alert(`已批次匯入 ${imported} 張題目圖片！`);
   };
 
-  // 整頁五等分裁切器 (全面支援 1~5 ... 46~50 共 10 組！)
   window.openPageSplitter = () => { state.splitterModal = true; renderTeacher(); };
   window.closePageSplitter = () => { state.splitterModal = false; state.splitterImgSrc = null; renderTeacher(); };
   window.setSplitterStartQ = (val) => { state.splitterStartQ = parseInt(val, 10); renderTeacher(); };
@@ -849,7 +896,6 @@ async function initTeacherApp() {
     img.src = state.splitterImgSrc;
   };
 
-  // 匯出 / 匯入圖片題庫備份檔 (.json)
   window.exportImagesBackup = () => {
     const blob = new Blob([JSON.stringify(state.questionImages)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -875,9 +921,7 @@ async function initTeacherApp() {
         broadcastSync();
         renderTeacher();
         alert('50題圖片備份檔匯入成功！');
-      } catch {
-        alert('檔案格式錯誤！');
-      }
+      } catch { alert('檔案格式錯誤！'); }
     };
     reader.readAsText(file);
   };
@@ -886,8 +930,7 @@ async function initTeacherApp() {
     const totalQ = QUESTIONS.length;
     const scorePerQ = 100 / totalQ;
     const list = Object.values(state.students).map(st => {
-      let correctCount = 0;
-      let totalTimeMs = 0;
+      let correctCount = 0, totalTimeMs = 0;
       QUESTIONS.forEach(q => {
         const ans = st.answers[q.id];
         if (ans) {
@@ -911,11 +954,11 @@ async function initTeacherApp() {
   // ==================== 渲染老師端介面 ====================
   function renderTeacher() {
     const studentList = Object.values(state.students);
+    const onlineCount = studentList.filter(s => s.online).length;
     const joinUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomId}`;
     const currentQ = QUESTIONS[state.currentIndex];
 
-    let readyAudioCount = 0;
-    let readyImgCount = 0;
+    let readyAudioCount = 0, readyImgCount = 0;
     for (let i = 1; i <= 50; i++) {
       if (getEffectiveAudio(i)) readyAudioCount++;
       if (getEffectiveImage(i)) readyImgCount++;
@@ -940,21 +983,28 @@ async function initTeacherApp() {
           <div>
             <h1 class="font-bold text-lg md:text-xl text-slate-800">華語聽力互動測驗 (1~50題全圖＆音檔同步版)</h1>
             <p class="text-xs text-slate-500">
-              房間：<span class="font-mono font-semibold text-indigo-600">${state.roomId}</span> ｜ 在線學生：<span class="font-bold text-emerald-600">${studentList.length}</span> 人
-              ${state.scanningGitHub ? '<span class="ml-2 text-indigo-600 animate-pulse">🔍 正在自動掃描 GitHub (1~50題音檔與圖片)...</span>' : ''}
+              房間：<span class="font-mono font-semibold text-indigo-600">${state.roomId}</span> ｜ 在線學生：<span class="font-bold text-emerald-600">${onlineCount}</span> / ${studentList.length} 人
+              ${state.scanningGitHub ? '<span class="ml-2 text-indigo-600 animate-pulse">🔍 正在掃描 GitHub 媒體...</span>' : ''}
             </p>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="toggleMediaManager(true, 'IMAGE')" class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs md:text-sm font-extrabold transition">
-            🖼️ 圖片管理 <span class="px-1.5 py-0.5 rounded-full text-xs bg-indigo-600 text-white">${readyImgCount}/50</span>
+          <!-- ★ 測驗途中可隨時開啟的懸浮 QR Code ＆ 踢人管理按鈕（不中斷作答！） -->
+          ${state.phase !== 'LOBBY' ? `
+            <button onclick="toggleFloatingQrModal(true)" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs md:text-sm font-extrabold shadow-sm transition flex items-center gap-1.5">
+              📱 QR Code / 學生管理 (${onlineCount}/${studentList.length})
+            </button>
+          ` : ''}
+
+          <button onclick="toggleMediaManager(true, 'IMAGE')" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs md:text-sm font-extrabold transition">
+            🖼️ 圖片 <span class="px-1.5 py-0.5 rounded-full text-xs bg-indigo-600 text-white">${readyImgCount}/50</span>
           </button>
-          <button onclick="toggleMediaManager(true, 'AUDIO')" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs md:text-sm font-extrabold transition">
-            🎵 音檔管理 <span class="px-1.5 py-0.5 rounded-full text-xs bg-emerald-600 text-white">${readyAudioCount}/50</span>
+          <button onclick="toggleMediaManager(true, 'AUDIO')" class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs md:text-sm font-extrabold transition">
+            🎵 音檔 <span class="px-1.5 py-0.5 rounded-full text-xs bg-emerald-600 text-white">${readyAudioCount}/50</span>
           </button>
           <button onclick="toggleMediaManager(true, 'ANSWER')" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs md:text-sm font-extrabold transition">
-            🔑 答案/選項數
+            🔑 答案
           </button>
 
           ${state.phase !== 'LOBBY' ? `
@@ -993,7 +1043,6 @@ async function initTeacherApp() {
             </label>
           </div>
 
-          <!-- 跳題選單 -->
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-slate-500">題號：</span>
             <select onchange="jumpToQuestion(this.value)" class="px-3 py-1.5 border border-slate-300 rounded-xl text-sm font-semibold bg-white">
@@ -1034,12 +1083,15 @@ async function initTeacherApp() {
       ${state.phase === 'RESULT' ? renderResultView(currentQ, studentList, currentSubmissions) : ''}
       ${state.phase === 'FINAL' ? renderFinalView() : ''}
 
-      <!-- 圖片(1~50) / 音檔(1~50) / 答案管理中心 Modal -->
+      <!-- ★ 懸浮 QR Code ＆ 踢人管理視窗 (練習作答中可隨時並存開啟！) -->
+      ${state.showFloatingQrModal ? renderFloatingQrModal(joinUrl, studentList) : ''}
+
+      <!-- 媒體與答案管理中心 Modal -->
       ${state.showMediaManager ? renderMediaManagerModal(readyAudioCount, readyImgCount) : ''}
-      <!-- 整頁考卷自動五等分裁切 Modal (1~50題) -->
       ${state.splitterModal ? renderSplitterModal() : ''}
     `;
 
+    // 繪製大廳 QR Code
     if (state.phase === 'LOBBY') {
       const qrBox = document.getElementById('qrcode-box');
       if (qrBox) {
@@ -1054,9 +1106,25 @@ async function initTeacherApp() {
         });
       }
     }
+
+    // 繪製測驗進行中的懸浮 QR Code
+    if (state.showFloatingQrModal) {
+      const floatQrBox = document.getElementById('floating-qrcode-box');
+      if (floatQrBox) {
+        floatQrBox.innerHTML = '';
+        new QRCode(floatQrBox, {
+          text: joinUrl,
+          width: 220,
+          height: 220,
+          colorDark: '#1e1b4b',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
   }
 
-  // 1. 待機大廳
+  // 1. 待機大廳 (新增：每位學生名牌附上 ✕ 踢除按鈕！)
   function renderLobbyView(joinUrl, studentList, readyAudioCount, readyImgCount) {
     return `
       <div class="grid md:grid-cols-12 gap-5">
@@ -1084,7 +1152,7 @@ async function initTeacherApp() {
                 <button onclick="rescanGitHub()" class="text-indigo-600 hover:underline font-bold">🔄 重新掃描 GitHub</button>
               </div>
               <p class="text-slate-500">
-                💡 支援 GitHub 自動抓取 <code>images/1.png~50.png</code> 與 <code>audio/1.mp3~50.mp3</code>，或點右上角「🖼️ 圖片管理 / 🎵 音檔管理」直接從網頁快速上傳第 1～50 題！
+                💡 若學生名字打錯，點擊學生名字右側的 <strong class="text-rose-600">✕</strong> 即可將他踢出重填！測驗開始後也可隨時點上方「📱 QR Code / 學生管理」讓斷線同學重連。
               </p>
             </div>
 
@@ -1095,9 +1163,14 @@ async function initTeacherApp() {
             ` : `
               <div class="flex flex-wrap gap-2.5 max-h-60 overflow-y-auto p-1">
                 ${studentList.map(st => `
-                  <div class="px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 border ${st.online ? 'bg-indigo-50 border-indigo-200 text-indigo-900' : 'bg-slate-100 border-slate-200 text-slate-400'}">
-                    <span class="w-2 h-2 rounded-full ${st.online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
-                    ${escapeHtml(st.name)}
+                  <div class="pl-3.5 pr-2 py-1.5 rounded-xl font-bold text-sm flex items-center gap-2 border transition ${st.online ? 'bg-indigo-50 border-indigo-200 text-indigo-900' : 'bg-slate-100 border-slate-200 text-slate-400'}">
+                    <span class="w-2 h-2 rounded-full ${st.online ? 'bg-emerald-500' : 'bg-rose-400'}" title="${st.online ? '在線' : '離線'}"></span>
+                    <span>${escapeHtml(st.name)}</span>
+                    ${!st.online ? '<span class="text-[10px] text-rose-500 font-normal">(離線)</span>' : ''}
+                    <button onclick="kickStudent('${st.id}', event)" title="踢除此學生"
+                      class="ml-1 w-6 h-6 rounded-lg hover:bg-rose-500 hover:text-white text-slate-400 flex items-center justify-center text-xs font-black transition">
+                      ✕
+                    </button>
                   </div>
                 `).join('')}
               </div>
@@ -1115,7 +1188,81 @@ async function initTeacherApp() {
     `;
   }
 
-  // 2. 單題作答中畫面 (1~50 任一題皆支援顯示圖片或現場補傳圖片！)
+  // ★ 新增：測驗進行中可隨時同時打開的「QR Code 與學生管理視窗」
+  function renderFloatingQrModal(joinUrl, studentList) {
+    return `
+      <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onclick="toggleFloatingQrModal(false)">
+        <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+          <div class="p-4 bg-slate-900 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">📱</span>
+              <div>
+                <h3 class="font-black text-base">補掃描 QR Code ＆ 在線學生管理</h3>
+                <p class="text-[11px] text-slate-300">背景測驗與倒數計時仍持續進行中！斷線學生輸入相同名字即可接續原本成績繼續作答。</p>
+              </div>
+            </div>
+            <button onclick="toggleFloatingQrModal(false)" class="px-4 py-1.5 bg-white/15 hover:bg-white/25 rounded-xl text-xs font-extrabold">
+              ✕ 關閉視窗
+            </button>
+          </div>
+
+          <div class="p-6 overflow-y-auto grid md:grid-cols-12 gap-6 items-start">
+            <!-- 左側 QR Code -->
+            <div class="md:col-span-5 flex flex-col items-center text-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div class="text-xs font-extrabold text-indigo-700 mb-2">中途加入 / 斷線重連掃描此處</div>
+              <div id="floating-qrcode-box" class="p-3 bg-white border border-slate-200 rounded-2xl shadow-sm mb-2"></div>
+              <p class="text-[10px] text-slate-400 break-all mb-2">${joinUrl}</p>
+              <button onclick="navigator.clipboard.writeText('${joinUrl}'); alert('已複製連結！')"
+                class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-bold">
+                📋 複製連結
+              </button>
+            </div>
+
+            <!-- 右側學生名單與踢除按鈕 -->
+            <div class="md:col-span-7">
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-extrabold text-slate-800">👨‍🎓 目前房間內學生 (${studentList.length} 人)</h4>
+                <span class="text-xs text-slate-400">點 ✕ 可踢除打錯名字的學生</span>
+              </div>
+
+              ${studentList.length === 0 ? `
+                <div class="py-12 text-center text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl text-xs">
+                  目前尚無學生連線
+                </div>
+              ` : `
+                <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  ${studentList.map(st => {
+                    const answeredCount = Object.keys(st.answers).length;
+                    return `
+                      <div class="px-3.5 py-2.5 rounded-xl border flex items-center justify-between ${st.online ? 'bg-white border-slate-200' : 'bg-rose-50/50 border-rose-200'}">
+                        <div class="flex items-center gap-2.5">
+                          <span class="w-2.5 h-2.5 rounded-full ${st.online ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+                          <div>
+                            <div class="font-extrabold text-sm text-slate-800">
+                              ${escapeHtml(st.name)}
+                              ${!st.online ? '<span class="ml-1 text-xs text-rose-600 font-bold">(已斷線 - 等待重連)</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-400">已作答 ${answeredCount} 題</div>
+                          </div>
+                        </div>
+
+                        <button onclick="kickStudent('${st.id}', event)"
+                          class="px-2.5 py-1 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg text-xs font-bold transition">
+                          ✕ 踢除
+                        </button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 2. 單題作答中畫面 (下方學生進度膠囊也可直接顯示離線狀態與點擊踢除)
   function renderQuestionView(q, studentList, submissions) {
     const shownOptions = getFormattedOptions(q);
     const imgSrc = getEffectiveImage(q.id);
@@ -1160,7 +1307,7 @@ async function initTeacherApp() {
           </div>
         </div>
 
-        <!-- 1 ~ 50 題圖片顯示區 (若有圖片即顯示，沒圖片時提供隱藏式小按鈕可隨時貼圖/傳圖) -->
+        <!-- 圖片顯示區 -->
         ${imgSrc ? `
           <div class="relative group bg-white border-2 border-slate-100 rounded-2xl p-3 text-center">
             <img src="${imgSrc}" class="max-h-[400px] mx-auto object-contain rounded-lg" />
@@ -1192,18 +1339,25 @@ async function initTeacherApp() {
           `).join('')}
         </div>
 
-        <!-- 學生即時送出進度 -->
+        <!-- 學生即時送出進度 (附帶快速開啟 QR Code 按鈕與離線提示) -->
         <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
-          <div class="flex items-center justify-between mb-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <span class="font-bold text-sm text-slate-700">📊 已確定送出：<span class="text-indigo-600 text-lg">${submissions.length}</span> / ${studentList.length} 人</span>
-            <span class="text-xs text-slate-400">（送出後鎖定不可改，結束倒數後公布排名）</span>
+            <button onclick="toggleFloatingQrModal(true)" class="text-xs font-extrabold text-sky-700 hover:underline">
+              📱 點此開啟 QR Code 讓斷線學生重連 / 踢除名單
+            </button>
           </div>
           <div class="flex flex-wrap gap-2">
             ${studentList.map(st => {
               const done = Boolean(st.answers[q.id]);
               return `
-                <span class="px-3 py-1 rounded-xl text-xs font-bold border ${done ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-white border-slate-200 text-slate-400'}">
-                  ${done ? '✅' : '⏳'} ${escapeHtml(st.name)}
+                <span class="pl-3 pr-1.5 py-1 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 ${
+                  done ? 'bg-emerald-100 border-emerald-300 text-emerald-800'
+                  : !st.online ? 'bg-rose-50 border-rose-200 text-rose-500'
+                  : 'bg-white border-slate-200 text-slate-500'
+                }">
+                  <span>${done ? '✅' : !st.online ? '⚠️離線' : '⏳'} ${escapeHtml(st.name)}</span>
+                  <button onclick="kickStudent('${st.id}', event)" title="踢除此學生" class="hover:text-rose-600 px-1 opacity-60 hover:opacity-100">✕</button>
                 </span>
               `;
             }).join('')}
@@ -1371,7 +1525,7 @@ async function initTeacherApp() {
     `;
   }
 
-  // ==================== 三合一管理中心：圖片(1~50) / 音檔(1~50) / 答案與選項數 ====================
+  // 三合一媒體與答案管理 Modal
   function renderMediaManagerModal(readyAudioCount, readyImgCount) {
     return `
       <div class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 md:p-6">
@@ -1397,7 +1551,6 @@ async function initTeacherApp() {
           </div>
 
           ${state.mediaTab === 'IMAGE' ? `
-            <!-- ★ 1 ~ 50 題全圖片管理分頁 ★ -->
             <div class="px-5 py-3.5 bg-indigo-50/70 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div class="flex flex-wrap items-center gap-2">
                 <button onclick="openPageSplitter()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl shadow-sm">
@@ -1408,7 +1561,7 @@ async function initTeacherApp() {
                   <input type="file" accept="image/*" multiple onchange="handleBatchImagesUpload(event)" class="hidden" />
                 </label>
                 <span class="px-3 py-2 bg-amber-100 text-amber-900 rounded-xl font-bold">
-                  📋 點選題號框直接 Ctrl+V 截圖貼上（自動跳下一題，支援 1~50 題！）
+                  📋 點選題號框直接 Ctrl+V 截圖貼上
                 </span>
               </div>
 
@@ -1458,13 +1611,12 @@ async function initTeacherApp() {
               }).join('')}
             </div>
           ` : state.mediaTab === 'AUDIO' ? `
-            <!-- ★ 1 ~ 50 題音檔管理分頁 ★ -->
             <div class="px-5 py-3.5 bg-emerald-50/70 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div class="space-y-1">
                 <div class="font-extrabold text-emerald-950">💡 連結音檔方式（擇一即可）：</div>
                 <div class="text-emerald-800">
-                  1️⃣ <strong>GitHub 自動連結</strong>：上傳 <code>1.mp3</code> ~ <code>50.mp3</code> 到 GitHub 的 <code>audio/</code> 資料夾（或根目錄），自動全數抓取！<br/>
-                  2️⃣ <strong>網頁直接批次上傳</strong>：點擊右側按鈕一次選取電腦裡的 MP3，自動依檔名數字對號存入！
+                  1️⃣ <strong>GitHub 自動連結</strong>：上傳 <code>1.mp3</code> ~ <code>50.mp3</code> 到 GitHub 的 <code>audio/</code> 資料夾（或根目錄）！<br/>
+                  2️⃣ <strong>網頁直接批次上傳</strong>：點擊右側按鈕一次選取電腦裡的 MP3！
                 </div>
               </div>
               <div class="flex gap-2">
@@ -1504,18 +1656,17 @@ async function initTeacherApp() {
               }).join('')}
             </div>
           ` : `
-            <!-- ★ 標準答案與各等級選項數切換分頁 ★ -->
             <div class="px-5 py-3.5 bg-amber-50 border-b border-amber-100 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-extrabold text-amber-900">快速切換其他等級題型：</span>
                 <button onclick="setRangeOptionCount(1, 50, 3)" class="px-3 py-1.5 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg font-bold text-amber-900">
-                  將 1~50 題全設為三選一 (A/B/C)
+                  1~50 題全設為三選一 (A/B/C)
                 </button>
                 <button onclick="setRangeOptionCount(41, 50, 4)" class="px-3 py-1.5 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg font-bold text-amber-900">
-                  將 41~50 題設為四選一 (A/B/C/D)
+                  41~50 題設為四選一 (A/B/C/D)
                 </button>
                 <button onclick="setRangeOptionCount(1, 50, 4)" class="px-3 py-1.5 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg font-bold text-amber-900">
-                  將 1~50 題全設為四選一 (A/B/C/D)
+                  1~50 題全設為四選一 (A/B/C/D)
                 </button>
               </div>
               <button onclick="resetDefaultQuestions()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 rounded-lg font-bold text-slate-700">
@@ -1544,7 +1695,6 @@ async function initTeacherApp() {
     `;
   }
 
-  // 整頁五等分裁切器 Modal (完整支援 1~50 題共 10 組！)
   function renderSplitterModal() {
     const pageGroups = [1, 6, 11, 16, 21, 26, 31, 36, 41, 46];
     return `
@@ -1604,21 +1754,25 @@ async function initTeacherApp() {
 }
 
 /********************************************************************
- * 6. 學生手機端 (Student Mobile App)
+ * 6. 學生手機端 (支援：被踢除退回重填、斷線一鍵重連與自動重連保留成績)
  ********************************************************************/
 function initStudentApp(roomId) {
-  let savedId = sessionStorage.getItem('student_uid');
+  const storageUidKey = `tocfl_uid_${roomId}`;
+  const storageNameKey = `tocfl_name_${roomId}`;
+
+  let savedId = localStorage.getItem(storageUidKey);
   if (!savedId) {
     savedId = 'st-' + Math.random().toString(36).substring(2, 10);
-    sessionStorage.setItem('student_uid', savedId);
+    localStorage.setItem(storageUidKey, savedId);
   }
 
   const sState = {
     studentId: savedId,
-    name: sessionStorage.getItem('student_name') || '',
+    name: localStorage.getItem(storageNameKey) || '',
     joined: false,
     connecting: false,
     connError: '',
+    kickedMessage: '',
     peer: null,
     conn: null,
     phase: 'LOBBY',
@@ -1634,17 +1788,17 @@ function initStudentApp(roomId) {
     finalStats: null
   };
 
-  window.studentJoinRoom = (e) => {
-    e.preventDefault();
-    const input = document.getElementById('student-name-input');
-    const name = input ? input.value.trim() : '';
-    if (!name) { alert('請輸入您的名字！'); return; }
-
+  function connectToTeacher(name) {
     sState.name = name;
-    sessionStorage.setItem('student_name', name);
+    localStorage.setItem(storageNameKey, name);
     sState.connecting = true;
     sState.connError = '';
+    sState.kickedMessage = '';
     renderStudent();
+
+    if (sState.peer) {
+      try { sState.peer.destroy(); } catch {}
+    }
 
     sState.peer = new Peer();
     sState.peer.on('open', () => {
@@ -1659,7 +1813,27 @@ function initStudentApp(roomId) {
       });
 
       conn.on('data', (data) => {
+        // ★ 收到老師踢除指令 -> 清除此房間綁定並退回輸入名字畫面
+        if (data.type === 'KICKED') {
+          const newId = 'st-' + Math.random().toString(36).substring(2, 10);
+          sState.studentId = newId;
+          localStorage.setItem(storageUidKey, newId);
+          localStorage.removeItem(storageNameKey);
+          sState.name = '';
+          sState.joined = false;
+          sState.connecting = false;
+          sState.kickedMessage = data.message || '您已被老師移出房間，請重新輸入正確名字加入！';
+          try { conn.close(); } catch {}
+          renderStudent();
+          return;
+        }
+
         if (data.type === 'SYNC') {
+          // 若是同名斷線重連，同步回原本的 studentId
+          if (data.assignedStudentId) {
+            sState.studentId = data.assignedStudentId;
+            localStorage.setItem(storageUidKey, data.assignedStudentId);
+          }
           const isNewQuestion = sState.qId !== data.qId || (sState.phase !== 'QUESTION' && data.phase === 'QUESTION');
           sState.phase = data.phase;
           sState.qId = data.qId;
@@ -1683,17 +1857,32 @@ function initStudentApp(roomId) {
       });
 
       conn.on('close', () => {
-        sState.connError = '與老師端的連線已中斷，請重新整理網頁。';
+        if (sState.kickedMessage) return; // 被踢除的不自動重連
+        sState.connError = '網路連線中斷！請點擊下方按鈕立即重新連線（您的作答紀錄會完整保留）。';
         sState.joined = false;
+        sState.connecting = false;
         renderStudent();
       });
     });
 
     sState.peer.on('error', (err) => {
       sState.connecting = false;
-      sState.connError = '無法連線至測驗房間：' + err.type;
+      sState.joined = false;
+      sState.connError = '連線異常 (' + err.type + ')，請點擊下方按鈕重新連線！';
       renderStudent();
     });
+  }
+
+  window.studentJoinRoom = (e) => {
+    e.preventDefault();
+    const input = document.getElementById('student-name-input');
+    const name = input ? input.value.trim() : '';
+    if (!name) { alert('請輸入您的名字！'); return; }
+    connectToTeacher(name);
+  };
+
+  window.quickReconnect = () => {
+    if (sState.name) connectToTeacher(sState.name);
   };
 
   window.selectOption = (key) => {
@@ -1716,16 +1905,40 @@ function initStudentApp(roomId) {
     renderStudent();
   };
 
+  // 若此學生之前已在這個房間輸入過名字（例如不小心重整網頁），自動幫他重連繼續作答！
+  if (sState.name) {
+    connectToTeacher(sState.name);
+  } else {
+    renderStudent();
+  }
+
   function renderStudent() {
     if (!sState.joined) {
       appEl.innerHTML = `
         <div class="max-w-md mx-auto mt-10 bg-white rounded-3xl shadow-lg p-7 border border-slate-200">
           <div class="text-center mb-6">
             <div class="inline-block p-3 bg-indigo-100 text-indigo-700 rounded-2xl text-3xl mb-2">📱</div>
-            <h1 class="text-2xl font-black text-slate-900">進入待機大廳</h1>
-            <p class="text-sm text-slate-500 mt-1">請輸入您的名字開始進行測驗</p>
+            <h1 class="text-2xl font-black text-slate-900">進入互動測驗</h1>
+            <p class="text-sm text-slate-500 mt-1">請輸入您的名字（若中途斷線重連，輸入相同名字即可接續作答）</p>
           </div>
-          ${sState.connError ? `<div class="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold">${escapeHtml(sState.connError)}</div>` : ''}
+
+          ${sState.kickedMessage ? `
+            <div class="mb-4 p-3.5 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl text-xs font-extrabold">
+              ⚠️ ${escapeHtml(sState.kickedMessage)}
+            </div>
+          ` : ''}
+
+          ${sState.connError ? `
+            <div class="mb-4 p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-xs font-bold space-y-2">
+              <div>${escapeHtml(sState.connError)}</div>
+              ${sState.name ? `
+                <button type="button" onclick="quickReconnect()" class="w-full py-2.5 bg-rose-600 text-white font-black rounded-xl text-sm shadow">
+                  🔄 以「${escapeHtml(sState.name)}」立即重新連線繼續作答
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+
           <form onsubmit="studentJoinRoom(event)" class="space-y-4">
             <div>
               <label class="block text-sm font-bold text-slate-700 mb-1">您的名字</label>
@@ -1735,7 +1948,7 @@ function initStudentApp(roomId) {
             </div>
             <button type="submit" ${sState.connecting ? 'disabled' : ''}
               class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white font-black rounded-2xl text-lg shadow-md transition">
-              ${sState.connecting ? '連線中...' : '✅ 進入待機大廳'}
+              ${sState.connecting ? '正在連線進入房間...' : '✅ 進入測驗房間'}
             </button>
           </form>
         </div>
@@ -1749,7 +1962,7 @@ function initStudentApp(roomId) {
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
           <span class="font-extrabold text-slate-800">${escapeHtml(sState.name)}</span>
         </div>
-        <span class="text-xs font-bold text-slate-400">已連線</span>
+        <span class="text-xs font-bold text-emerald-600">● 連線正常</span>
       </div>
     `;
 
@@ -1876,8 +2089,6 @@ function initStudentApp(roomId) {
       `;
     }
   }
-
-  renderStudent();
 }
 
 function escapeHtml(str) {
