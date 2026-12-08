@@ -81,11 +81,11 @@ const DEFAULT_QUESTIONS = [
   { id: 50, part: '第三部分：對話理解', answer: 'C', options: [{ key: 'A', text: '（A）她的生日快到了' }, { key: 'B', text: '（B）她快要四十歲了' }, { key: 'C', text: '（C）老師的年紀比她大' }, { key: 'D', text: '（D）老師已經四十歲了' }] }
 ];
 
-const savedQuestions = localStorage.getItem('tocfl_questions_50_v3');
+const savedQuestions = localStorage.getItem('tocfl_questions_50_v4_clean');
 let QUESTIONS = savedQuestions ? JSON.parse(savedQuestions) : JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
 
 function saveQuestionsConfig() {
-  localStorage.setItem('tocfl_questions_50_v3', JSON.stringify(QUESTIONS));
+  localStorage.setItem('tocfl_questions_50_v4_clean', JSON.stringify(QUESTIONS));
 }
 
 /********************************************************************
@@ -379,10 +379,14 @@ async function initTeacherApp() {
     });
   });
 
-  function getFormattedOptions(q) {
-    const hasImg = Boolean(getEffectiveImage(q.id));
-    if (hasImg && state.hideOptionTextWhenHasImage) {
-      return q.options.map(o => ({ key: o.key, text: `( ${o.key} )` }));
+function getFormattedOptions(q) {
+    // ★ 預設自動隱藏第 1~10 題的文字選項！一旦取消打勾，保證立刻現出 DEFAULT_QUESTIONS 裡的完整句子！
+    if (q.id >= 1 && q.id <= 10) {
+      if (state.hideOptionTextWhenHasImage) {
+        return DEFAULT_QUESTIONS[q.id - 1].options.map(o => ({ key: o.key, text: `( ${o.key} )` }));
+      } else {
+        return DEFAULT_QUESTIONS[q.id - 1].options;
+      }
     }
     return q.options;
   }
@@ -1090,7 +1094,7 @@ window.stopQuestionNow = () => {
 
           <label class="inline-flex items-center gap-1.5 cursor-pointer text-indigo-700 font-bold">
             <input type="checkbox" ${state.hideOptionTextWhenHasImage ? 'checked' : ''} onchange="toggleHideTextWhenImage(this.checked)" class="w-3.5 h-3.5 accent-indigo-600" />
-            <span>有圖片的題目(1~50題)一律簡化按鈕只顯示 (A)(B)(C)...</span>
+            <span>隱藏第 1～10 題的文字選項，只顯示 (A)(B)(C)</span>
           </label>
         </div>
       </section>
