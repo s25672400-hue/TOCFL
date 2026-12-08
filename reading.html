@@ -451,6 +451,17 @@ async function initTeacherApp() {
       sendSyncToStudent(target);
       renderTeacher();
 
+} else if (data.type === 'DRAFT_ANSWER') {
+      // ★ 新增：即時記住單題或克漏字下拉選單目前選到的答案
+      if (state.phase !== 'QUESTION') return;
+      const st = state.students[conn.studentId || data.studentId];
+      if (!st) return;
+      st.drafts = st.drafts || {};
+      if (data.qId && !st.answers[data.qId]) {
+        if (data.choice) st.drafts[data.qId] = data.choice;
+        else delete st.drafts[data.qId];
+      }
+
     } else if (data.type === 'SUBMIT_ANSWER') {
       // 單題送出
       if (state.phase !== 'QUESTION') return;
@@ -601,7 +612,24 @@ async function initTeacherApp() {
     renderTeacher();
   };
 
-  window.stopQuestionNow = () => { clearTimer(); state.phase = 'RESULT'; broadcastSync(); renderTeacher(); };
+window.stopQuestionNow = () => {
+    clearTimer();
+    // ★ 時間截止！自動把學生目前點選（含克漏字已選的部分空格）直接鎖定為正式答案！
+    const step = QUIZ_STEPS[state.stepIndex];
+    const fallbackTimeMs = Math.max(100, Date.now() - state.stepStartTime);
+    Object.values(state.students).forEach(st => {
+      if (!st.drafts) return;
+      step.qIds.forEach(qId => {
+        if (!st.answers[qId] && st.drafts[qId]) {
+          st.answers[qId] = { choice: st.drafts[qId], timeMs: fallbackTimeMs };
+        }
+      });
+    });
+    state.phase = 'RESULT';
+    broadcastSync();
+    renderTeacher();
+  };
+  
   window.goNextStep = () => {
     if (state.stepIndex + 1 < QUIZ_STEPS.length) startStep(state.stepIndex + 1);
     else showFinalResults();
@@ -1462,6 +1490,9 @@ function initStudentApp(roomId) {
   window.selectOption = (k) => {
     if (sState.submittedAnswer || (!sState.isInfinite && sState.remainingTime <= 0)) return;
     sState.selectedChoice = k;
+    if (sState.conn?.open) {
+      sState.conn.send({ type: 'DRAFT_ANSWER', studentId: sState.studentId, qId: sState.qId, choice: k });
+    }
     renderStudent();
   };
   window.confirmSubmitAnswer = () => {
@@ -1471,11 +1502,14 @@ function initStudentApp(roomId) {
     renderStudent();
   };
 
-  // ★ 克漏字文章內「題號旁下拉式選單」選擇與整篇送出！
+  // 克漏字下拉選單一選即同步暫存（就算時間到只選完幾格、沒按送出，已選的空格也會全數自動鎖定計分！）
   window.onClozeSelectChange = (qId, val) => {
     if (sState.submittedGroupAnswers || (!sState.isInfinite && sState.remainingTime <= 0)) return;
     if (val) sState.clozeDraft[qId] = val;
     else delete sState.clozeDraft[qId];
+    if (sState.conn?.open) {
+      sState.conn.send({ type: 'DRAFT_ANSWER', studentId: sState.studentId, qId: qId, choice: val || '' });
+    }
     renderStudent();
   };
 
