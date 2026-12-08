@@ -3,18 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>華語閱讀互動測驗系統 (50題完整題組・克漏字・短文版)</title>
+  <title>華語閱讀互動測驗系統 (官方標準答案＋克漏字整篇下拉選單版)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     body { font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif; }
     .option-btn.selected { ring-width: 4px; transform: scale(1.01); }
-    @keyframes pulse-blank {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
-      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+    .cloze-select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23b45309'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.45rem center;
+      background-size: 1rem;
+      padding-right: 1.8rem;
     }
-    .active-cloze-blank { animation: pulse-blank 1.6s infinite; }
   </style>
 </head>
 <body class="bg-slate-100 min-h-screen text-slate-800">
@@ -23,33 +26,52 @@
 
 <script>
 /********************************************************************
- * 1. 克漏字題組與 50 題完整閱讀題庫定義
+ * 1. 克漏字題組定義 (36~40題、41~45題 整篇一次作答・內嵌下拉式選單)
  ********************************************************************/
-const CLOZE_PASSAGES = {
+const CLOZE_GROUPS = {
   'CLOZE_36_40': {
+    qIds: [36, 37, 38, 39, 40],
+    label: '第 36～40 題（克漏字整篇作答）',
+    part: '第四部分：段落填空克漏字（36-40 整篇下拉選答）',
     template: '　　我今天跟我的台灣朋友一起去百貨公司。台灣的百貨公司 {{36}} ，裡面 {{37}} 。我買了幾件毛衣，還有 {{38}} 。我們 {{39}} ，就到 {{40}} ，雖然有一點貴，但是大家還是吃得很開心。',
     options: [
-      { key: 'A', text: '（A）一雙手套' },
-      { key: 'B', text: '（B）外面很漂亮' },
-      { key: 'C', text: '（C）買完東西以後' },
-      { key: 'D', text: '（D）買完東西以前' },
-      { key: 'E', text: '（E）什麼東西都有' },
-      { key: 'F', text: '（F）樓下的餐廳吃晚餐' }
+      { key: 'A', text: '（A）一雙手套', short: '一雙手套' },
+      { key: 'B', text: '（B）外面很漂亮', short: '外面很漂亮' },
+      { key: 'C', text: '（C）買完東西以後', short: '買完東西以後' },
+      { key: 'D', text: '（D）買完東西以前', short: '買完東西以前' },
+      { key: 'E', text: '（E）什麼東西都有', short: '什麼東西都有' },
+      { key: 'F', text: '（F）樓下的餐廳吃晚餐', short: '樓下的餐廳吃晚餐' }
     ]
   },
   'CLOZE_41_45': {
+    qIds: [41, 42, 43, 44, 45],
+    label: '第 41～45 題（克漏字整篇作答）',
+    part: '第四部分：段落填空克漏字（41-45 整篇下拉選答）',
     template: '　　我不上課的時候，只要有空就找工作做，所以 {{41}} 。在這些工作裡， {{42}} 就是在書店工作。第一是因為我很愛看書，第二是因為那裡的客人比較有禮貌，工作的時候， {{43}} 。可是我不太喜歡新書的味道，要是沒有那種奇怪的味道， {{44}} 。雖然有這樣的問題， {{45}} 到書店工作。',
     options: [
-      { key: 'A', text: '（A）我最喜歡的' },
-      { key: 'B', text: '（B）我還是願意' },
-      { key: 'C', text: '（C）那就更好了' },
-      { key: 'D', text: '（D）心情總是特別好' },
-      { key: 'E', text: '（E）心情總是特別壞' },
-      { key: 'F', text: '（F）有很多工作經驗' }
+      { key: 'A', text: '（A）我最喜歡的', short: '我最喜歡的' },
+      { key: 'B', text: '（B）我還是願意', short: '我還是願意' },
+      { key: 'C', text: '（C）那就更好了', short: '那就更好了' },
+      { key: 'D', text: '（D）心情總是特別好', short: '心情總是特別好' },
+      { key: 'E', text: '（E）心情總是特別壞', short: '心情總是特別壞' },
+      { key: 'F', text: '（F）有很多工作經驗', short: '有很多工作經驗' }
     ]
   }
 };
 
+/********************************************************************
+ * 2. 完整 1 ~ 50 題官方標準答案與題庫 (已 100% 對齊老師提供的答案表！)
+ *    01-05: A A B C C
+ *    06-10: C C A B A
+ *    11-15: C C C B A
+ *    16-20: B B C C C
+ *    21-25: A A B C A
+ *    26-30: C A A B B
+ *    31-35: B A C A B
+ *    36-40: B E A C F
+ *    41-45: F A D C B
+ *    46-50: B B D D D
+ ********************************************************************/
 const ABC = [{ key: 'A', text: '( A )' }, { key: 'B', text: '( B )' }, { key: 'C', text: '( C )' }];
 const mkOpt = (a, b, c, d) => {
   const arr = [{ key: 'A', text: '（A）' + a }, { key: 'B', text: '（B）' + b }, { key: 'C', text: '（C）' + c }];
@@ -58,24 +80,24 @@ const mkOpt = (a, b, c, d) => {
 };
 
 const DEFAULT_QUESTIONS = [
-  // 第 1 ~ 15 題：讀句子選圖
+  // 第 1 ~ 15 題 (官方答案: 1.A, 2.A, 3.B, 4.C, 5.C, 6.C, 7.C, 8.A, 9.B, 10.A, 11.C, 12.C, 13.C, 14.B, 15.A)
   { id: 1, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '1', stem: '弟弟今天很累，什麼事都不想做。', options: ABC, answer: 'A' },
   { id: 2, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '2', stem: '他拿著手機幫朋友照相。', options: ABC, answer: 'A' },
   { id: 3, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '3', stem: '這杯飲料太甜了，小林想加一點水。', options: ABC, answer: 'B' },
   { id: 4, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '4', stem: '林小姐昨天晚上睡覺以前喝了一杯牛奶。', options: ABC, answer: 'C' },
-  { id: 5, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '5', stem: '他今天很晚才起床，所以起床以後，就吃午餐。', options: ABC, answer: 'A' },
+  { id: 5, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '5', stem: '他今天很晚才起床，所以起床以後，就吃午餐。', options: ABC, answer: 'C' },
   { id: 6, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '6', stem: '房間的門跟窗戶都是關著的。', options: ABC, answer: 'C' },
   { id: 7, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '7', stem: '大明昨天很晚睡覺，因為電影太好看了。', options: ABC, answer: 'C' },
   { id: 8, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '8', stem: '經過兩個路口以後，就會看見公園旁邊的車站。', options: ABC, answer: 'A' },
   { id: 9, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '9', stem: '她已經寫完作業，正在聽音樂。', options: ABC, answer: 'B' },
   { id: 10, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '10', stem: '他看書看得太累了，所以躺在床上就睡著了。', options: ABC, answer: 'A' },
-  { id: 11, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '11', stem: '他們都先穿襪子，再穿褲子。', options: ABC, answer: 'B' },
-  { id: 12, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '12', stem: '媽媽每天七點起床，但是今天比較晚。', options: ABC, answer: 'B' },
+  { id: 11, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '11', stem: '他們都先穿襪子，再穿褲子。', options: ABC, answer: 'C' },
+  { id: 12, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '12', stem: '媽媽每天七點起床，但是今天比較晚。', options: ABC, answer: 'C' },
   { id: 13, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '13', stem: '他的車子壞了，所以今天坐計程車上班。', options: ABC, answer: 'C' },
   { id: 14, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '14', stem: '她用電腦練習寫字。', options: ABC, answer: 'B' },
   { id: 15, part: '第一部分：單句理解（1-15）', layout: 'SENTENCE_TO_IMG', imageKey: '15', stem: '很多人正在排隊掛號。', options: ABC, answer: 'A' },
 
-  // 第 16 ~ 30 題：看圖選句子
+  // 第 16 ~ 30 題 (官方答案: 16.B, 17.B, 18.C, 19.C, 20.C, 21.A, 22.A, 23.B, 24.C, 25.A, 26.C, 27.A, 28.A, 29.B, 30.B)
   { id: 16, part: '第二部分：看圖釋義（16-30）', layout: 'IMG_TO_SENTENCE', imageKey: '16', options: mkOpt('外面出太陽。', '他們在看電視。', '水果放在椅子上。'), answer: 'B' },
   { id: 17, part: '第二部分：看圖釋義（16-30）', layout: 'IMG_TO_SENTENCE', imageKey: '17', options: mkOpt('弟弟的眼鏡壞了。', '弟弟找不到眼鏡。', '弟弟戴著眼鏡睡覺。'), answer: 'B' },
   { id: 18, part: '第二部分：看圖釋義（16-30）', layout: 'IMG_TO_SENTENCE', imageKey: '18', options: mkOpt('這裡是機場。', '有位女生在打球。', '小男孩正在騎腳踏車。'), answer: 'C' },
@@ -92,27 +114,27 @@ const DEFAULT_QUESTIONS = [
   { id: 29, part: '第二部分：看圖釋義（16-30）', layout: 'IMG_TO_SENTENCE', imageKey: '29', options: mkOpt('十月只有兩間房間比較便宜。', '十月五日住兩人房可以得到禮物。', '來來旅館每個月都有特別的活動。'), answer: 'B' },
   { id: 30, part: '第二部分：看圖釋義（16-30）', layout: 'IMG_TO_SENTENCE', imageKey: '30', options: mkOpt('去這家店喝紅茶，就送早餐。', '在這家店吃早餐，就送一杯飲料。', '這家店早上七點關門，下午兩點開門。'), answer: 'B' },
 
-  // 第 31 ~ 35 題：一圖五題共用圖片題組 (imageKey 共用 '31')
+  // 第 31 ~ 35 題：共用圖片題組 (官方答案: 31.B, 32.A, 33.C, 34.A, 35.B)
   { id: 31, part: '第三部分：看圖填空題組（31-35 共用圖片）', layout: 'SHARED_IMG_GROUP', imageKey: '31', stem: '屋子裡一個人 ＿＿＿＿ 沒有。', options: mkOpt('就', '也', '些'), answer: 'B' },
   { id: 32, part: '第三部分：看圖填空題組（31-35 共用圖片）', layout: 'SHARED_IMG_GROUP', imageKey: '31', stem: '花瓶裡 ＿＿＿＿ 很多漂亮的花。', options: mkOpt('有', '掛', '換'), answer: 'A' },
   { id: 33, part: '第三部分：看圖填空題組（31-35 共用圖片）', layout: 'SHARED_IMG_GROUP', imageKey: '31', stem: '小狗在桌子下睡得很 ＿＿＿＿ 。', options: mkOpt('隨便', '方便', '舒服'), answer: 'C' },
   { id: 34, part: '第三部分：看圖填空題組（31-35 共用圖片）', layout: 'SHARED_IMG_GROUP', imageKey: '31', stem: '兩隻貓一起在沙發 ＿＿＿＿ 玩兒。', options: mkOpt('上面', '下面', '裡面'), answer: 'A' },
   { id: 35, part: '第三部分：看圖填空題組（31-35 共用圖片）', layout: 'SHARED_IMG_GROUP', imageKey: '31', stem: '王先生一家人一個小時後 ＿＿＿＿ 回來。', options: mkOpt('再', '才', '常'), answer: 'B' },
 
-  // 第 36 ~ 45 題：六選一克漏字題組
-  { id: 36, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_PASSAGES['CLOZE_36_40'].options, answer: 'B' },
-  { id: 37, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_PASSAGES['CLOZE_36_40'].options, answer: 'E' },
-  { id: 38, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_PASSAGES['CLOZE_36_40'].options, answer: 'A' },
-  { id: 39, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_PASSAGES['CLOZE_36_40'].options, answer: 'C' },
-  { id: 40, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_PASSAGES['CLOZE_36_40'].options, answer: 'F' },
+  // 第 36 ~ 45 題：克漏字整篇作答題組 (官方答案: 36.B, 37.E, 38.A, 39.C, 40.F | 41.F, 42.A, 43.D, 44.C, 45.B)
+  { id: 36, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_GROUPS['CLOZE_36_40'].options, answer: 'B' },
+  { id: 37, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_GROUPS['CLOZE_36_40'].options, answer: 'E' },
+  { id: 38, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_GROUPS['CLOZE_36_40'].options, answer: 'A' },
+  { id: 39, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_GROUPS['CLOZE_36_40'].options, answer: 'C' },
+  { id: 40, part: '第四部分：段落填空克漏字（36-40）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_36_40', options: CLOZE_GROUPS['CLOZE_36_40'].options, answer: 'F' },
 
-  { id: 41, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_PASSAGES['CLOZE_41_45'].options, answer: 'F' },
-  { id: 42, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_PASSAGES['CLOZE_41_45'].options, answer: 'A' },
-  { id: 43, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_PASSAGES['CLOZE_41_45'].options, answer: 'D' },
-  { id: 44, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_PASSAGES['CLOZE_41_45'].options, answer: 'C' },
-  { id: 45, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_PASSAGES['CLOZE_41_45'].options, answer: 'B' },
+  { id: 41, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_GROUPS['CLOZE_41_45'].options, answer: 'F' },
+  { id: 42, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_GROUPS['CLOZE_41_45'].options, answer: 'A' },
+  { id: 43, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_GROUPS['CLOZE_41_45'].options, answer: 'D' },
+  { id: 44, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_GROUPS['CLOZE_41_45'].options, answer: 'C' },
+  { id: 45, part: '第四部分：段落填空克漏字（41-45）', layout: 'CLOZE_GROUP', clozeId: 'CLOZE_41_45', options: CLOZE_GROUPS['CLOZE_41_45'].options, answer: 'B' },
 
-  // 第 46 ~ 50 題：短文閱讀理解
+  // 第 46 ~ 50 題：短文閱讀理解 (官方答案: 46.B, 47.B, 48.D, 49.D, 50.D)
   {
     id: 46, part: '第五部分：短文閱讀理解（46-50）', layout: 'PASSAGE_READING',
     passage: '　　小明的爸爸對小明說：「這裡有十元，你到郵局買兩張郵票，然後把這兩封信寄出去，這一封是給王伯伯的，另外一封是給李伯伯的。」小明回來以後，還給爸爸五塊錢。爸爸問小明：「怎麼還剩五塊錢呢？」小明回答：「我把給王伯伯的信裝在給李伯伯的信裡面，這樣就不必多花五塊錢啊！」',
@@ -150,33 +172,49 @@ const DEFAULT_QUESTIONS = [
   }
 ];
 
-const savedReadingQ = localStorage.getItem('tocfl_reading_50_v1');
+// ★ 使用全新 v2_official key，確保所有裝置載入的都是最新官方正確解答！
+const savedReadingQ = localStorage.getItem('tocfl_reading_50_v2_official');
 let QUESTIONS = savedReadingQ ? JSON.parse(savedReadingQ) : JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
-function saveQuestionsConfig() { localStorage.setItem('tocfl_reading_50_v1', JSON.stringify(QUESTIONS)); }
+function saveQuestionsConfig() { localStorage.setItem('tocfl_reading_50_v2_official', JSON.stringify(QUESTIONS)); }
+
+/********************************************************************
+ * 3. 建立「測驗播放步驟 STEPS」：
+ *    - 第 1~35 題：單題步驟
+ *    - 第 36~40 題：合併為 1 個「整篇克漏字步驟」一次考 5 格！
+ *    - 第 41~45 題：合併為 1 個「整篇克漏字步驟」一次考 5 格！
+ *    - 第 46~50 題：單題步驟
+ *    (共 42 個步驟，完美涵蓋全部 50 題計分！)
+ ********************************************************************/
+const QUIZ_STEPS = [];
+for (let i = 1; i <= 35; i++) QUIZ_STEPS.push({ type: 'SINGLE', qIds: [i], label: `第 ${i} 題` });
+QUIZ_STEPS.push({ type: 'CLOZE', clozeId: 'CLOZE_36_40', qIds: [36, 37, 38, 39, 40], label: '第 36～40 題 (克漏字題組)' });
+QUIZ_STEPS.push({ type: 'CLOZE', clozeId: 'CLOZE_41_45', qIds: [41, 42, 43, 44, 45], label: '第 41～45 題 (克漏字題組)' });
+for (let i = 46; i <= 50; i++) QUIZ_STEPS.push({ type: 'SINGLE', qIds: [i], label: `第 ${i} 題` });
+
+function getQById(id) { return QUESTIONS[id - 1]; }
 
 function escapeHtml(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
-function renderClozeHtml(clozeId, activeQId, revealAnswer = false, correctAnsKey = '') {
-  const data = CLOZE_PASSAGES[clozeId];
-  if (!data) return '';
-  return escapeHtml(data.template).replace(/\{\{(\d+)\}\}/g, (_, numStr) => {
-    const num = Number(numStr);
-    if (num === activeQId) {
-      if (revealAnswer && correctAnsKey) {
-        const ansOpt = data.options.find(o => o.key === correctAnsKey);
-        const cleanAns = ansOpt ? ansOpt.text.replace(/^（[A-F]）/, '') : correctAnsKey;
-        return `<span class="inline-block mx-1 px-3 py-0.5 rounded-xl bg-emerald-600 text-white font-black underline">(${num}) ${escapeHtml(cleanAns)} [${correctAnsKey}]</span>`;
-      }
-      return `<span class="active-cloze-blank inline-block mx-1 px-4 py-0.5 rounded-xl bg-amber-300 border-2 border-rose-600 text-rose-900 font-black">（ ${num} ）❓</span>`;
+// 老師大螢幕用：渲染整篇克漏字 (作答時顯示 5 個下拉選單樣式空格；結算時直接填入 5 個正解綠底標籤！)
+function renderTeacherClozePassage(clozeId, revealAnswers = false) {
+  const grp = CLOZE_GROUPS[clozeId];
+  if (!grp) return '';
+  return escapeHtml(grp.template).replace(/\{\{(\d+)\}\}/g, (_, numStr) => {
+    const qId = Number(numStr);
+    const q = getQById(qId);
+    if (revealAnswers && q) {
+      const opt = grp.options.find(o => o.key === q.answer);
+      const shortTxt = opt ? opt.short : q.answer;
+      return `<span class="inline-block mx-1 px-3 py-0.5 rounded-xl bg-emerald-600 text-white font-black shadow-sm">(${qId}) (${q.answer}) ${escapeHtml(shortTxt)}</span>`;
     }
-    return `<span class="inline-block mx-1 px-3 py-0.5 rounded-lg bg-slate-200/80 text-slate-600 font-bold border-b-2 border-slate-400">（ ${num} ）</span>`;
+    return `<span class="inline-flex items-center gap-1 mx-1 px-3.5 py-0.5 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-black text-lg align-baseline">(${qId}) <span class="text-sm text-amber-700">▾ 下拉選答</span></span>`;
   });
 }
 
 /********************************************************************
- * 2. IndexedDB 閱讀專用資料庫 & GitHub 自動圖片探測
+ * 4. IndexedDB 閱讀專用資料庫 & GitHub 自動圖片探測
  ********************************************************************/
 const DB_NAME = 'TOCFL_ReadingDB_v1';
 const IMG_STORE = 'reading_images';
@@ -270,8 +308,7 @@ async function findGitHubReadingImage(imgKey) {
 
 const IMAGE_SLOTS = [
   ...Array.from({ length: 30 }, (_, i) => ({ key: String(i + 1), label: `第 ${i + 1} 題`, desc: i < 15 ? 'A/B/C 三圖選項' : '題目情境圖' })),
-  { key: '31', label: '第 31～35 題【共用題組圖】', desc: '上傳 1 張，31~35題自動共用！', isShared: true },
-  ...Array.from({ length: 15 }, (_, i) => ({ key: String(i + 36), label: `第 ${i + 36} 題 (預設免圖)`, desc: '已內建文字，選配附圖', optional: true }))
+  { key: '31', label: '第 31～35 題【共用題組圖】', desc: '上傳 1 張，31~35題自動共用！', isShared: true }
 ];
 
 const urlParams = new URLSearchParams(window.location.search);
@@ -282,7 +319,7 @@ if (roomParam) initStudentApp(roomParam);
 else initTeacherApp();
 
 /********************************************************************
- * 3. 老師端應用程式 (Reading Teacher Console)
+ * 5. 老師端應用程式 (Reading Teacher Console)
  ********************************************************************/
 async function initTeacherApp() {
   const cachedImages = await dbLoadAllImgs().catch(() => ({}));
@@ -296,13 +333,13 @@ async function initTeacherApp() {
     roomId: savedRoomId,
     peer: null,
     phase: 'LOBBY',
-    currentIndex: 0,
-    durationSetting: 45,
+    stepIndex: 0,           // 對應 QUIZ_STEPS (0 ~ 41)
+    durationSetting: 45,    // 單題預設 45 秒 (可調 5~300秒；克漏字整篇建議可調 120~180 秒或無限時)
     isInfinite: false,
     remainingTime: 45,
-    questionStartTime: null,
+    stepStartTime: null,
     timerInterval: null,
-    students: {},
+    students: {},           // { sid: { id, name, conn, online, answers: { [qId]: { choice, timeMs } } } }
     localImages: cachedImages,
     githubImages: {},
     scanningGitHub: false,
@@ -348,8 +385,13 @@ async function initTeacherApp() {
       if (item.type.startsWith('image/')) {
         e.preventDefault();
         const blob = item.getAsFile();
-        const q = QUESTIONS[state.currentIndex];
-        const targetKey = state.showManagerModal ? state.activePasteKey : (q.imageKey || String(q.id));
+        const curStep = QUIZ_STEPS[state.stepIndex];
+        let targetKey = state.activePasteKey;
+        if (!state.showManagerModal) {
+          if (curStep.type === 'CLOZE') return;
+          const q = getQById(curStep.qIds[0]);
+          targetKey = q.imageKey || String(q.id);
+        }
         const dataUrl = await compressImageFile(blob);
         state.localImages[targetKey] = dataUrl;
         await dbPutImg(targetKey, dataUrl);
@@ -384,6 +426,10 @@ async function initTeacherApp() {
     });
   });
 
+  function isStepCompletedByStudent(st, step) {
+    return step.qIds.every(qId => Boolean(st.answers[qId]));
+  }
+
   function handleStudentData(conn, data) {
     if (data.type === 'JOIN') {
       const cleanName = (data.name || '').trim() || '匿名學生';
@@ -404,12 +450,34 @@ async function initTeacherApp() {
       }
       sendSyncToStudent(target);
       renderTeacher();
+
     } else if (data.type === 'SUBMIT_ANSWER') {
+      // 單題送出
       if (state.phase !== 'QUESTION') return;
-      const q = QUESTIONS[state.currentIndex];
+      const step = QUIZ_STEPS[state.stepIndex];
+      if (step.type !== 'SINGLE') return;
+      const qId = step.qIds[0];
       const st = state.students[conn.studentId || data.studentId];
-      if (!st || st.answers[q.id]) return;
-      st.answers[q.id] = { choice: data.choice, timeMs: Math.max(100, Date.now() - state.questionStartTime) };
+      if (!st || st.answers[qId]) return;
+      st.answers[qId] = { choice: data.choice, timeMs: Math.max(100, Date.now() - state.stepStartTime) };
+      sendSyncToStudent(st);
+      renderTeacher();
+
+    } else if (data.type === 'SUBMIT_CLOZE_GROUP') {
+      // ★ 克漏字題組 5 格一次送出！自動分別寫入 36~40 或 41~45 五題紀錄中
+      if (state.phase !== 'QUESTION') return;
+      const step = QUIZ_STEPS[state.stepIndex];
+      if (step.type !== 'CLOZE') return;
+      const st = state.students[conn.studentId || data.studentId];
+      if (!st || isStepCompletedByStudent(st, step)) return;
+
+      const timeMs = Math.max(100, Date.now() - state.stepStartTime);
+      const choicesMap = data.choices || {};
+      step.qIds.forEach(qId => {
+        if (choicesMap[qId]) {
+          st.answers[qId] = { choice: choicesMap[qId], timeMs };
+        }
+      });
       sendSyncToStudent(st);
       renderTeacher();
     }
@@ -435,17 +503,53 @@ async function initTeacherApp() {
 
   function sendSyncToStudent(st) {
     if (!st.conn || !st.conn.open) return;
-    const q = QUESTIONS[state.currentIndex];
+    const step = QUIZ_STEPS[state.stepIndex];
+
+    if (step.type === 'CLOZE') {
+      const grp = CLOZE_GROUPS[step.clozeId];
+      const myGroupAnswers = {};
+      const correctMap = {};
+      step.qIds.forEach(qId => {
+        if (st.answers[qId]) myGroupAnswers[qId] = st.answers[qId].choice;
+        correctMap[qId] = getQById(qId).answer;
+      });
+
+      const payload = {
+        type: 'SYNC',
+        assignedStudentId: st.id,
+        phase: state.phase,
+        stepType: 'CLOZE',
+        stepKey: step.clozeId,
+        qIds: step.qIds,
+        part: grp.part,
+        clozeTemplate: grp.template,
+        options: grp.options,
+        isInfinite: state.isInfinite,
+        remainingTime: state.remainingTime,
+        myGroupAnswers: Object.keys(myGroupAnswers).length === step.qIds.length ? myGroupAnswers : null
+      };
+      if (state.phase === 'RESULT') payload.correctGroupAnswers = correctMap;
+      if (state.phase === 'FINAL') {
+        const lb = calculateFinalLeaderboard();
+        payload.finalStats = lb.find(x => x.id === st.id) || { score: 0, correctCount: 0, wrongCount: QUESTIONS.length };
+      }
+      st.conn.send(payload);
+      return;
+    }
+
+    // 單題模式
+    const q = getQById(step.qIds[0]);
     const payload = {
       type: 'SYNC',
       assignedStudentId: st.id,
       phase: state.phase,
+      stepType: 'SINGLE',
+      stepKey: String(q.id),
       qId: q.id,
       part: q.part,
       layout: q.layout,
       stem: q.stem || '',
       passage: q.passage || '',
-      clozeHtml: q.clozeId ? renderClozeHtml(q.clozeId, q.id, state.phase === 'RESULT', q.answer) : '',
       image: getShareableImageForQuestion(q),
       options: q.options,
       isInfinite: state.isInfinite,
@@ -478,12 +582,12 @@ async function initTeacherApp() {
     }, 1000);
   }
 
-  function startQuestion(idx) {
+  function startStep(idx) {
     clearTimer();
-    state.currentIndex = idx;
+    state.stepIndex = idx;
     state.phase = 'QUESTION';
     state.remainingTime = state.durationSetting;
-    state.questionStartTime = Date.now();
+    state.stepStartTime = Date.now();
     broadcastSync();
     startCountdownLoop();
     renderTeacher();
@@ -498,11 +602,11 @@ async function initTeacherApp() {
   };
 
   window.stopQuestionNow = () => { clearTimer(); state.phase = 'RESULT'; broadcastSync(); renderTeacher(); };
-  window.goNextQuestion = () => {
-    if (state.currentIndex + 1 < QUESTIONS.length) startQuestion(state.currentIndex + 1);
+  window.goNextStep = () => {
+    if (state.stepIndex + 1 < QUIZ_STEPS.length) startStep(state.stepIndex + 1);
     else showFinalResults();
   };
-  window.jumpToQuestion = (idx) => startQuestion(Number(idx));
+  window.jumpToStep = (idx) => startStep(Number(idx));
   window.showFinalResults = () => { clearTimer(); state.phase = 'FINAL'; broadcastSync(); renderTeacher(); };
   window.backToLobby = () => { clearTimer(); state.phase = 'LOBBY'; broadcastSync(); renderTeacher(); };
 
@@ -557,13 +661,13 @@ async function initTeacherApp() {
     for (const file of files) {
       const m = file.name.match(/(\d+)/);
       let num = m ? parseInt(m[1], 10) : nextNum;
-      if (num >= 1 && num <= 50) {
+      if (num >= 1 && num <= 35) {
         const key = (num >= 31 && num <= 35) ? '31' : String(num);
         const dataUrl = await compressImageFile(file);
         state.localImages[key] = dataUrl;
         await dbPutImg(key, dataUrl);
         imported++;
-        nextNum = Math.min(50, num + 1);
+        nextNum = Math.min(31, num + 1);
       }
     }
     broadcastSync();
@@ -644,19 +748,38 @@ async function initTeacherApp() {
     renderTeacher();
   };
 
+  window.resetOfficialAnswers = () => {
+    if (confirm('確定要還原為官方標準答案嗎？')) {
+      QUESTIONS = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+      saveQuestionsConfig();
+      renderTeacher();
+    }
+  };
+
   function calculateFinalLeaderboard() {
     const totalQ = QUESTIONS.length, scorePerQ = 100 / totalQ;
     return Object.values(state.students).map(st => {
-      let correctCount = 0, totalTimeMs = 0;
+      let correctCount = 0;
+      const countedTimeSteps = new Set();
+      let totalTimeMs = 0;
+
       QUESTIONS.forEach(q => {
         const ans = st.answers[q.id];
-        if (ans) { totalTimeMs += ans.timeMs; if (ans.choice === q.answer) correctCount++; }
+        if (ans) {
+          // 克漏字 5 題同一次送出只計一次耗時，避免耗時乘以 5 倍
+          const timeKey = q.clozeId || String(q.id);
+          if (!countedTimeSteps.has(timeKey)) {
+            countedTimeSteps.add(timeKey);
+            totalTimeMs += ans.timeMs;
+          }
+          if (ans.choice === q.answer) correctCount++;
+        }
       });
       return { id: st.id, name: st.name, correctCount, wrongCount: totalQ - correctCount, score: Math.round(correctCount * scorePerQ * 10) / 10, totalTimeMs };
     }).sort((a, b) => (b.score !== a.score ? b.score - a.score : a.totalTimeMs - b.totalTimeMs));
   }
 
-  function renderReadingContentBody(q, revealCloze = false) {
+  function renderSingleQuestionBody(q) {
     const imgSrc = getEffectiveImageForQuestion(q);
     const targetKey = q.imageKey || String(q.id);
 
@@ -695,11 +818,8 @@ async function initTeacherApp() {
     if (q.layout === 'SHARED_IMG_GROUP') {
       return `${imgBlock(true)}<div class="p-5 rounded-2xl bg-amber-50/80 border-2 border-amber-200 text-center"><span class="text-xs font-extrabold text-amber-700">請看上圖選出最適合填入空格的詞彙：</span><p class="text-2xl md:text-3xl font-black text-slate-900 mt-1">${escapeHtml(q.stem)}</p></div>`;
     }
-    if (q.layout === 'CLOZE_GROUP') {
-      return `${imgBlock(false)}<div class="p-6 rounded-2xl bg-amber-50/50 border-2 border-amber-200"><div class="flex items-center justify-between mb-3 pb-2 border-b border-amber-200/70"><span class="text-xs font-extrabold text-amber-800">📖 克漏字短文閱讀（請選出高亮空格 <strong>(${q.id})</strong> 的最佳答案）</span><span class="text-xs font-bold text-rose-600">★ 六選一 (A ~ F)</span></div><div class="text-xl md:text-2xl font-bold text-slate-800 leading-[2.2]">${renderClozeHtml(q.clozeId, q.id, revealCloze, q.answer)}</div></div>`;
-    }
     if (q.layout === 'PASSAGE_READING') {
-      return `${imgBlock(false)}<div class="p-6 rounded-2xl bg-slate-50 border-2 border-slate-200"><div class="text-xs font-extrabold text-indigo-600 mb-2">📖 請閱讀以下短文：</div><p class="text-lg md:text-xl font-semibold text-slate-800 leading-[1.95]">${escapeHtml(q.passage)}</p></div><div class="p-4 rounded-2xl bg-indigo-50 border-l-4 border-indigo-600"><p class="text-xl md:text-2xl font-black text-indigo-950">❓ ${q.id}. ${escapeHtml(q.stem)}</p></div>`;
+      return `<div class="p-6 rounded-2xl bg-slate-50 border-2 border-slate-200"><div class="text-xs font-extrabold text-indigo-600 mb-2">📖 請閱讀以下短文：</div><p class="text-lg md:text-xl font-semibold text-slate-800 leading-[1.95]">${escapeHtml(q.passage)}</p></div><div class="p-4 rounded-2xl bg-indigo-50 border-l-4 border-indigo-600"><p class="text-xl md:text-2xl font-black text-indigo-950">❓ ${q.id}. ${escapeHtml(q.stem)}</p></div>`;
     }
     return '';
   }
@@ -708,32 +828,27 @@ async function initTeacherApp() {
     const studentList = Object.values(state.students);
     const onlineCount = studentList.filter(s => s.online).length;
     const joinUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomId}`;
-    const currentQ = QUESTIONS[state.currentIndex];
+    const curStep = QUIZ_STEPS[state.stepIndex];
+    const nextStep = QUIZ_STEPS[state.stepIndex + 1] || null;
 
     let requiredImgReady = 0;
     for (let i = 1; i <= 31; i++) { if (getEffectiveImageByKey(String(i))) requiredImgReady++; }
 
-    const submissions = [];
-    studentList.forEach(st => {
-      if (st.answers[currentQ.id]) submissions.push({ name: st.name, choice: st.answers[currentQ.id].choice, timeMs: st.answers[currentQ.id].timeMs });
-    });
-
-    const isShortBtn = currentQ.options.every(o => o.text.length <= 6);
-    const optGrid = isShortBtn ? 'sm:grid-cols-3' : currentQ.options.length === 6 ? 'sm:grid-cols-2 md:grid-cols-3' : currentQ.options.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2';
+    const completedStudents = studentList.filter(st => isStepCompletedByStudent(st, curStep));
 
     appEl.innerHTML = `
       <header class="bg-white rounded-2xl shadow-sm p-4 mb-4 flex flex-wrap items-center justify-between gap-3 border border-slate-200">
         <div class="flex items-center gap-3">
           <div class="bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl text-base">閱讀測驗控台</div>
           <div>
-            <h1 class="font-bold text-lg md:text-xl text-slate-800">華語閱讀互動測驗 (共 50 題・含題組＆克漏字)</h1>
-            <p class="text-xs text-slate-500">房間：<span class="font-mono font-semibold text-emerald-700">${state.roomId}</span> ｜ 在線學生：<span class="font-bold text-emerald-600">${onlineCount}</span> / ${studentList.length} 人 ${state.scanningGitHub ? '<span class="ml-2 text-emerald-600 animate-pulse">🔍 正在掃描 GitHub...</span>' : ''}</p>
+            <h1 class="font-bold text-lg md:text-xl text-slate-800">華語閱讀互動測驗 (50題官方解答＋克漏字整篇下拉版)</h1>
+            <p class="text-xs text-slate-500">房間：<span class="font-mono font-semibold text-emerald-700">${state.roomId}</span> ｜ 在線學生：<span class="font-bold text-emerald-600">${onlineCount}</span> / ${studentList.length} 人 ${state.scanningGitHub ? '<span class="ml-2 text-emerald-600 animate-pulse">🔍 掃描 GitHub...</span>' : ''}</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           ${state.phase !== 'LOBBY' ? `<button onclick="toggleFloatingQrModal(true)" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs md:text-sm font-extrabold shadow-sm">📱 QR Code / 學生管理 (${onlineCount}/${studentList.length})</button>` : ''}
-          <button onclick="toggleManagerModal(true, 'IMAGE')" class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs md:text-sm font-extrabold">🖼️ 閱讀圖片管理 <span class="px-1.5 py-0.5 rounded-full text-xs ${requiredImgReady >= 31 ? 'bg-emerald-600' : 'bg-indigo-600'} text-white">${requiredImgReady}/31</span></button>
-          <button onclick="toggleManagerModal(true, 'ANSWER')" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs md:text-sm font-extrabold">🔑 答案</button>
+          <button onclick="toggleManagerModal(true, 'IMAGE')" class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs md:text-sm font-extrabold">🖼️ 圖片管理 <span class="px-1.5 py-0.5 rounded-full text-xs ${requiredImgReady >= 31 ? 'bg-emerald-600' : 'bg-indigo-600'} text-white">${requiredImgReady}/31</span></button>
+          <button onclick="toggleManagerModal(true, 'ANSWER')" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs md:text-sm font-extrabold">🔑 官方答案</button>
           ${state.phase !== 'LOBBY' ? `
             <button onclick="backToLobby()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs md:text-sm font-semibold">🏠 大廳</button>
             <button onclick="showFinalResults()" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs md:text-sm font-semibold">🏆 結束看成績</button>
@@ -747,7 +862,7 @@ async function initTeacherApp() {
             <span class="text-sm font-bold text-slate-700">⏱️ 作答限時：</span>
             <input type="range" min="5" max="300" step="5" value="${state.durationSetting}" ${state.isInfinite ? 'disabled' : ''} onchange="updateDurationSetting(this.value)" oninput="document.getElementById('dur-num').value=this.value" class="w-28 md:w-44 accent-emerald-600 cursor-pointer" />
             <input id="dur-num" type="number" min="5" max="300" value="${state.durationSetting}" ${state.isInfinite ? 'disabled' : ''} onchange="updateDurationSetting(this.value)" class="w-16 px-2 py-1 border border-slate-300 rounded-lg text-center font-bold text-emerald-700 text-sm" />
-            <span class="text-xs text-slate-600">秒</span>
+            <span class="text-xs text-slate-600">秒 (5~300秒)</span>
           </div>
           <label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-xl hover:bg-slate-200">
             <input type="checkbox" ${state.isInfinite ? 'checked' : ''} onchange="toggleInfiniteTime(this.checked)" class="w-4 h-4 accent-emerald-600" />
@@ -756,11 +871,13 @@ async function initTeacherApp() {
         </div>
         <div class="flex items-center gap-2">
           <span class="text-xs font-bold text-slate-500">切換題目：</span>
-          <select onchange="jumpToQuestion(this.value)" class="px-3 py-1.5 border border-slate-300 rounded-xl text-sm font-semibold bg-white">
-            ${QUESTIONS.map((q, idx) => {
-              const tag = q.id <= 15 ? '句選圖' : q.id <= 30 ? '圖選句' : q.id <= 35 ? '共用圖組' : q.id <= 45 ? '克漏字A-F' : '短文閱讀';
-              const ready = q.id >= 36 || Boolean(getEffectiveImageForQuestion(q));
-              return `<option value="${idx}" ${idx === state.currentIndex ? 'selected' : ''}>第 ${q.id} 題 [${tag}] ${ready ? '✅' : '⚪'}</option>`;
+          <select onchange="jumpToStep(this.value)" class="px-3 py-1.5 border border-slate-300 rounded-xl text-sm font-semibold bg-white">
+            ${QUIZ_STEPS.map((st, idx) => {
+              let ready = true;
+              if (st.type === 'SINGLE' && st.qIds[0] <= 35) {
+                ready = Boolean(getEffectiveImageForQuestion(getQById(st.qIds[0])));
+              }
+              return `<option value="${idx}" ${idx === state.stepIndex ? 'selected' : ''}>${st.label} ${ready ? '✅' : '⚪'}</option>`;
             }).join('')}
           </select>
         </div>
@@ -783,10 +900,10 @@ async function initTeacherApp() {
               </div>
               <div class="mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
                 <div class="flex items-center justify-between">
-                  <span class="font-extrabold text-slate-700">📖 必備圖片 ${requiredImgReady}/31 張 ｜ 第 36～50 題克漏字＆短文已全內建免傳圖！</span>
+                  <span class="font-extrabold text-slate-700">📖 必備圖片 ${requiredImgReady}/31 張 ｜ 第 36～40、41～45 題克漏字已設為「整篇下拉選單一次作答」！</span>
                   <button onclick="rescanGitHub()" class="text-emerald-700 hover:underline font-bold">🔄 掃描 GitHub</button>
                 </div>
-                <p class="text-slate-500">💡 第 31～35 題只需傳 1 張共用圖（GitHub 可放 <code>reading_images/1.png~31.png</code>）。點學生名牌右側 <strong class="text-rose-600">✕</strong> 可踢除！</p>
+                <p class="text-slate-500">💡 官方 50 題標準答案已寫死內建（換任何電腦都不會跑掉）！點名牌右側 <strong class="text-rose-600">✕</strong> 可踢除打錯名字的學生。</p>
               </div>
               ${studentList.length === 0 ? `<div class="py-12 text-center text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl text-sm">請學生掃描左側 QR Code 並輸入名字</div>` : `
                 <div class="flex flex-wrap gap-2.5 max-h-60 overflow-y-auto p-1">
@@ -799,58 +916,202 @@ async function initTeacherApp() {
                 </div>`}
             </div>
             <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <span class="text-xs text-slate-500">共 50 題（含題組、克漏字、短文閱讀）</span>
-              <button onclick="jumpToQuestion(0)" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-2xl shadow-md text-base">▶️ 開始閱讀第 1 題</button>
+              <span class="text-xs text-slate-500">共 50 題（36-40 與 41-45 為整篇五格下拉選單）</span>
+              <button onclick="jumpToStep(0)" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-2xl shadow-md text-base">▶️ 開始閱讀第 1 題</button>
             </div>
           </div>
         </div>
       ` : ''}
 
-      ${state.phase === 'QUESTION' ? `
-        <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200 space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div>
-              <span class="text-xs font-bold px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg">${currentQ.part}</span>
-              <h2 class="text-3xl font-black text-slate-900 mt-2">第 ${currentQ.id} 題 <span class="text-base font-normal text-slate-400">/ 共 50 題</span></h2>
-            </div>
-            <div class="flex flex-wrap items-center gap-3">
-              <div class="px-5 py-3 rounded-2xl bg-slate-900 text-white text-center min-w-[140px]">
-                <div class="text-[11px] text-slate-400">作答倒數計時</div>
-                <div id="teacher-timer-display" class="text-2xl font-black text-amber-400">${state.isInfinite ? '∞ 無限制' : state.remainingTime + ' 秒'}</div>
+      ${state.phase === 'QUESTION' ? (() => {
+        if (curStep.type === 'CLOZE') {
+          const grp = CLOZE_GROUPS[curStep.clozeId];
+          return `
+            <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div>
+                  <span class="text-xs font-bold px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg">${grp.part}</span>
+                  <h2 class="text-3xl font-black text-slate-900 mt-2">${grp.label}</h2>
+                  <p class="text-xs font-bold text-emerald-700 mt-1">📱 學生手機上每個題號旁皆有「下拉式選單」，可讀完文章後一次選好 5 格再送出！（可隨時在上方調長秒數或重設秒數）</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <div class="px-5 py-3 rounded-2xl bg-slate-900 text-white text-center min-w-[140px]">
+                    <div class="text-[11px] text-slate-400">題組作答倒數</div>
+                    <div id="teacher-timer-display" class="text-2xl font-black text-amber-400">${state.isInfinite ? '∞ 無限制' : state.remainingTime + ' 秒'}</div>
+                  </div>
+                  <div class="flex flex-col gap-1.5">
+                    <button onclick="resetTimerNow()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs md:text-sm shadow-sm">🔄 重設秒數</button>
+                    <button onclick="stopQuestionNow()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs md:text-sm shadow-sm">⏹️ 立即停止倒數 (看排名)</button>
+                  </div>
+                </div>
               </div>
-              <div class="flex flex-col gap-1.5">
-                <button onclick="resetTimerNow()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs md:text-sm shadow-sm">🔄 重設秒數</button>
-                <button onclick="stopQuestionNow()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs md:text-sm shadow-sm">⏹️ 立即停止倒數 (看排名)</button>
+
+              <div class="p-6 md:p-7 rounded-2xl bg-amber-50/50 border-2 border-amber-200">
+                <div class="text-xl md:text-2xl font-bold text-slate-800 leading-[2.3] tracking-wide">
+                  ${renderTeacherClozePassage(curStep.clozeId, false)}
+                </div>
+              </div>
+
+              <div>
+                <div class="text-xs font-extrabold text-slate-500 mb-2">📌 選項參考表（學生可直接在空格下拉選單內點選）：</div>
+                <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  ${grp.options.map(opt => `<div class="p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-extrabold text-base text-slate-800">${escapeHtml(opt.text)}</div>`).join('')}
+                </div>
+              </div>
+
+              <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <span class="font-bold text-sm text-slate-700">📊 已完成整篇 5 題送出：<span class="text-emerald-600 text-lg">${completedStudents.length}</span> / ${studentList.length} 人</span>
+                  <button onclick="toggleFloatingQrModal(true)" class="text-xs font-extrabold text-sky-700 hover:underline">📱 開啟 QR Code / 學生管理</button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  ${studentList.map(st => {
+                    const done = isStepCompletedByStudent(st, curStep);
+                    return `<span class="pl-3 pr-1.5 py-1 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 ${done ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : !st.online ? 'bg-rose-50 border-rose-200 text-rose-500' : 'bg-white border-slate-200 text-slate-500'}"><span>${done ? '✅' : !st.online ? '⚠️離線' : '⏳'} ${escapeHtml(st.name)}</span><button onclick="kickStudent('${st.id}', event)" class="hover:text-rose-600 px-1 opacity-60 hover:opacity-100">✕</button></span>`;
+                  }).join('')}
+                </div>
+              </div>
+            </div>`;
+        }
+
+        // 單題作答畫面
+        const currentQ = getQById(curStep.qIds[0]);
+        const isShortBtn = currentQ.options.every(o => o.text.length <= 6);
+        const optGrid = isShortBtn || currentQ.options.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2';
+        return `
+          <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div>
+                <span class="text-xs font-bold px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg">${currentQ.part}</span>
+                <h2 class="text-3xl font-black text-slate-900 mt-2">第 ${currentQ.id} 題 <span class="text-base font-normal text-slate-400">/ 共 50 題</span></h2>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="px-5 py-3 rounded-2xl bg-slate-900 text-white text-center min-w-[140px]">
+                  <div class="text-[11px] text-slate-400">作答倒數計時</div>
+                  <div id="teacher-timer-display" class="text-2xl font-black text-amber-400">${state.isInfinite ? '∞ 無限制' : state.remainingTime + ' 秒'}</div>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <button onclick="resetTimerNow()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs md:text-sm shadow-sm">🔄 重設秒數</button>
+                  <button onclick="stopQuestionNow()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs md:text-sm shadow-sm">⏹️ 立即停止倒數 (看排名)</button>
+                </div>
               </div>
             </div>
-          </div>
 
-          ${renderReadingContentBody(currentQ, false)}
+            ${renderSingleQuestionBody(currentQ)}
 
-          <div class="grid ${optGrid} gap-3">
-            ${currentQ.options.map(opt => `<div class="p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 font-extrabold text-lg text-slate-800 ${isShortBtn ? 'text-center' : ''}">${escapeHtml(opt.text)}</div>`).join('')}
-          </div>
-
-          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-              <span class="font-bold text-sm text-slate-700">📊 已確定送出：<span class="text-emerald-600 text-lg">${submissions.length}</span> / ${studentList.length} 人</span>
-              <button onclick="toggleFloatingQrModal(true)" class="text-xs font-extrabold text-sky-700 hover:underline">📱 開啟 QR Code 讓斷線學生重連 / 踢除名單</button>
+            <div class="grid ${optGrid} gap-3">
+              ${currentQ.options.map(opt => `<div class="p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 font-extrabold text-lg text-slate-800 ${isShortBtn ? 'text-center' : ''}">${escapeHtml(opt.text)}</div>`).join('')}
             </div>
-            <div class="flex flex-wrap gap-2">
-              ${studentList.map(st => {
-                const done = Boolean(st.answers[currentQ.id]);
-                return `<span class="pl-3 pr-1.5 py-1 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 ${done ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : !st.online ? 'bg-rose-50 border-rose-200 text-rose-500' : 'bg-white border-slate-200 text-slate-500'}"><span>${done ? '✅' : !st.online ? '⚠️離線' : '⏳'} ${escapeHtml(st.name)}</span><button onclick="kickStudent('${st.id}', event)" class="hover:text-rose-600 px-1 opacity-60 hover:opacity-100">✕</button></span>`;
-              }).join('')}
+
+            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span class="font-bold text-sm text-slate-700">📊 已確定送出：<span class="text-emerald-600 text-lg">${completedStudents.length}</span> / ${studentList.length} 人</span>
+                <button onclick="toggleFloatingQrModal(true)" class="text-xs font-extrabold text-sky-700 hover:underline">📱 開啟 QR Code / 學生管理</button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${studentList.map(st => {
+                  const done = isStepCompletedByStudent(st, curStep);
+                  return `<span class="pl-3 pr-1.5 py-1 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 ${done ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : !st.online ? 'bg-rose-50 border-rose-200 text-rose-500' : 'bg-white border-slate-200 text-slate-500'}"><span>${done ? '✅' : !st.online ? '⚠️離線' : '⏳'} ${escapeHtml(st.name)}</span><button onclick="kickStudent('${st.id}', event)" class="hover:text-rose-600 px-1 opacity-60 hover:opacity-100">✕</button></span>`;
+                }).join('')}
+              </div>
             </div>
-          </div>
-        </div>
-      ` : ''}
+          </div>`;
+      })() : ''}
 
       ${state.phase === 'RESULT' ? (() => {
-        const sorted = [...submissions].sort((a, b) => a.timeMs - b.timeMs);
-        const fastest = sorted[0] || null;
-        const slowest = sorted[sorted.length - 1] || null;
-        const unanswered = studentList.filter(st => !st.answers[currentQ.id]);
+        // 計算本步驟最快與最慢學生
+        const firstQId = curStep.qIds[0];
+        const stepSubs = completedStudents.map(st => {
+          let correctInStep = 0;
+          curStep.qIds.forEach(id => { if (st.answers[id]?.choice === getQById(id).answer) correctInStep++; });
+          return {
+            name: st.name,
+            choice: st.answers[firstQId].choice,
+            timeMs: st.answers[firstQId].timeMs,
+            correctInStep
+          };
+        }).sort((a, b) => a.timeMs - b.timeMs);
+
+        const fastest = stepSubs[0] || null;
+        const slowest = stepSubs[stepSubs.length - 1] || null;
+        const unanswered = studentList.filter(st => !isStepCompletedByStudent(st, curStep));
+
+        if (curStep.type === 'CLOZE') {
+          const grp = CLOZE_GROUPS[curStep.clozeId];
+          const ansSummary = curStep.qIds.map(id => `${id}.${getQById(id).answer}`).join(' ｜ ');
+          return `
+            <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200 space-y-6">
+              <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+                <div>
+                  <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">📊 克漏字題組排名與統計</span>
+                  <h2 class="text-2xl md:text-3xl font-black text-slate-900 mt-1">${grp.label} 結算</h2>
+                  <p class="text-base font-extrabold text-emerald-700 mt-1">正確答案：${ansSummary}</p>
+                </div>
+                <div>
+                  ${nextStep ? `<button onclick="goNextStep()" class="px-7 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl shadow-lg text-lg">進入下一題 (${nextStep.label}) ➡️</button>` : `<button onclick="showFinalResults()" class="px-7 py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl shadow-lg text-lg">🏆 查看最終成績排行榜</button>`}
+                </div>
+              </div>
+
+              <!-- 完整解答填入文章檢討 -->
+              <div class="p-6 rounded-2xl bg-emerald-50/40 border-2 border-emerald-200">
+                <div class="text-xs font-extrabold text-emerald-800 mb-2">📖 正確答案套入全文檢討：</div>
+                <div class="text-xl font-bold text-slate-800 leading-[2.3]">
+                  ${renderTeacherClozePassage(curStep.clozeId, true)}
+                </div>
+              </div>
+
+              <!-- 題組完成速度最快 & 最慢 -->
+              <div class="grid md:grid-cols-2 gap-4">
+                <div class="p-5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-4">
+                  <div class="text-4xl">⚡</div>
+                  <div>
+                    <div class="text-xs font-bold text-amber-700">完成本篇 5 題最快的學生</div>
+                    ${fastest ? `<div class="text-2xl font-black text-slate-900">${escapeHtml(fastest.name)}</div><div class="text-sm font-semibold text-amber-800">總耗時 ${(fastest.timeMs / 1000).toFixed(2)} 秒（5題答對 ${fastest.correctInStep} 題）</div>` : `<div class="text-base font-bold text-slate-400">無人作答</div>`}
+                  </div>
+                </div>
+                <div class="p-5 rounded-2xl bg-sky-50 border border-sky-200 flex items-center gap-4">
+                  <div class="text-4xl">🐢</div>
+                  <div>
+                    <div class="text-xs font-bold text-sky-700">完成本篇 5 題最慢的學生</div>
+                    ${slowest ? `<div class="text-2xl font-black text-slate-900">${escapeHtml(slowest.name)}</div><div class="text-sm font-semibold text-sky-800">總耗時 ${(slowest.timeMs / 1000).toFixed(2)} 秒（5題答對 ${slowest.correctInStep} 題）</div>` : `<div class="text-base font-bold text-slate-400">無人作答</div>`}
+                  </div>
+                </div>
+              </div>
+
+              <!-- 逐題列出 5 題各選項有哪些學生選擇 -->
+              <div class="space-y-4">
+                <h3 class="font-extrabold text-slate-800 text-base">📌 本篇 5 題各選項學生選擇明細：</h3>
+                ${curStep.qIds.map(qId => {
+                  const q = getQById(qId);
+                  return `
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                      <div class="font-black text-slate-900 mb-2.5">第 ${qId} 題 <span class="text-emerald-600 ml-2">（正解：${q.answer}）</span></div>
+                      <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                        ${grp.options.map(opt => {
+                          const pickers = studentList.filter(st => st.answers[qId]?.choice === opt.key);
+                          const isCorrect = opt.key === q.answer;
+                          return `
+                            <div class="p-2.5 rounded-xl border ${isCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white'}">
+                              <div class="flex items-center justify-between text-xs font-extrabold mb-1.5 ${isCorrect ? 'text-emerald-900' : 'text-slate-700'}">
+                                <span>${isCorrect ? '✅ ' : ''}${escapeHtml(opt.text)}</span>
+                                <span class="px-1.5 py-0.5 rounded-full ${isCorrect ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}">${pickers.length}人</span>
+                              </div>
+                              ${pickers.length ? `<div class="flex flex-wrap gap-1">${pickers.map(p => `<span class="px-2 py-0.5 bg-slate-100 rounded text-[11px] font-bold text-slate-800">${escapeHtml(p.name)}</span>`).join('')}</div>` : `<span class="text-[11px] text-slate-300">無人選</span>`}
+                            </div>`;
+                        }).join('')}
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>
+
+              ${unanswered.length > 0 ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800"><strong>⚠️ 未完成送出 (${unanswered.length} 人)：</strong> ${unanswered.map(u => escapeHtml(u.name)).join('、')}</div>` : ''}
+            </div>`;
+        }
+
+        // 單題結算畫面
+        const currentQ = getQById(firstQId);
+        const isShortBtn = currentQ.options.every(o => o.text.length <= 6);
+        const optGrid = isShortBtn || currentQ.options.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2';
         return `
           <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
@@ -859,11 +1120,11 @@ async function initTeacherApp() {
                 <h2 class="text-2xl md:text-3xl font-black text-slate-900 mt-1">第 ${currentQ.id} 題結果 <span class="ml-2 text-xl font-extrabold text-emerald-600">（正確答案：${currentQ.answer}）</span></h2>
               </div>
               <div>
-                ${state.currentIndex + 1 < QUESTIONS.length ? `<button onclick="goNextQuestion()" class="px-7 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl shadow-lg text-lg">進入下一題 (第 ${currentQ.id + 1} 題) ➡️</button>` : `<button onclick="showFinalResults()" class="px-7 py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl shadow-lg text-lg">🏆 查看最終成績排行榜</button>`}
+                ${nextStep ? `<button onclick="goNextStep()" class="px-7 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl shadow-lg text-lg">進入下一題 (${nextStep.label}) ➡️</button>` : `<button onclick="showFinalResults()" class="px-7 py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl shadow-lg text-lg">🏆 查看最終成績排行榜</button>`}
               </div>
             </div>
 
-            ${renderReadingContentBody(currentQ, true)}
+            ${renderSingleQuestionBody(currentQ)}
 
             <div class="grid md:grid-cols-2 gap-4">
               <div class="p-5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-4">
@@ -886,7 +1147,10 @@ async function initTeacherApp() {
               <h3 class="font-extrabold text-slate-800 text-base mb-3">📌 各個選項有哪些學生選擇：</h3>
               <div class="grid ${optGrid} gap-4">
                 ${currentQ.options.map(opt => {
-                  const pickers = submissions.filter(s => s.choice === opt.key).sort((a, b) => a.timeMs - b.timeMs);
+                  const pickers = studentList
+                    .filter(st => st.answers[currentQ.id]?.choice === opt.key)
+                    .map(st => ({ name: st.name, timeMs: st.answers[currentQ.id].timeMs }))
+                    .sort((a, b) => a.timeMs - b.timeMs);
                   const isCorrect = opt.key === currentQ.answer;
                   return `
                     <div class="p-4 rounded-2xl border-2 ${isCorrect ? 'border-emerald-500 bg-emerald-50/50' : 'border-slate-200 bg-slate-50'}">
@@ -909,7 +1173,7 @@ async function initTeacherApp() {
           <div class="bg-white rounded-2xl shadow-sm p-6 border border-slate-200">
             <div class="pb-5 border-b border-slate-200">
               <span class="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-bold">🏁 閱讀測驗結束</span>
-              <h2 class="text-3xl font-black text-slate-900 mt-1">🏆 閱讀測驗最終成績排行榜</h2>
+              <h2 class="text-3xl font-black text-slate-900 mt-1">🏆 閱讀測驗最終成績排行榜 (共 50 題)</h2>
             </div>
             ${lb.length === 0 ? `<div class="py-12 text-center text-slate-400">尚無學生成績資料</div>` : `
               <div class="overflow-x-auto mt-5">
@@ -957,8 +1221,8 @@ async function initTeacherApp() {
           <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl">
             <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div class="flex gap-2">
-                <button onclick="toggleManagerModal(true, 'IMAGE')" class="px-4 py-2 rounded-xl font-extrabold text-sm ${state.managerTab === 'IMAGE' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">🖼️ 閱讀圖片管理 (必備 ${requiredImgReady}/31)</button>
-                <button onclick="toggleManagerModal(true, 'ANSWER')" class="px-4 py-2 rounded-xl font-extrabold text-sm ${state.managerTab === 'ANSWER' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-700'}">🔑 50 題標準答案</button>
+                <button onclick="toggleManagerModal(true, 'IMAGE')" class="px-4 py-2 rounded-xl font-extrabold text-sm ${state.managerTab === 'IMAGE' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">🖼️ 閱讀圖片管理 (${requiredImgReady}/31)</button>
+                <button onclick="toggleManagerModal(true, 'ANSWER')" class="px-4 py-2 rounded-xl font-extrabold text-sm ${state.managerTab === 'ANSWER' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-700'}">🔑 50 題官方標準答案</button>
               </div>
               <button onclick="toggleManagerModal(false)" class="px-5 py-2 bg-slate-900 text-white font-extrabold rounded-xl text-sm">✅ 完成關閉</button>
             </div>
@@ -967,7 +1231,7 @@ async function initTeacherApp() {
                 <div class="flex flex-wrap items-center gap-2">
                   <button onclick="openPageSplitter()" class="px-3 py-2 bg-indigo-600 text-white font-extrabold rounded-xl">✂️ 第 1～15 題整頁自動切成 5 題</button>
                   <label class="cursor-pointer px-3 py-2 bg-white text-indigo-700 border border-indigo-300 font-extrabold rounded-xl">📁 批次選取圖片上傳<input type="file" accept="image/*" multiple onchange="handleBatchImagesUpload(event)" class="hidden" /></label>
-                  <span class="px-3 py-2 bg-amber-100 text-amber-900 rounded-xl font-bold">📋 點選格子直接 Ctrl+V 截圖連續貼上！（31~35題只需傳1張共用圖；36~50題免圖）</span>
+                  <span class="px-3 py-2 bg-amber-100 text-amber-900 rounded-xl font-bold">📋 點選格子直接 Ctrl+V 截圖連續貼上！（31~35題只需傳1張共用圖）</span>
                 </div>
                 <div class="flex gap-1.5">
                   <button onclick="exportImagesBackup()" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold">💾 匯出</button>
@@ -987,12 +1251,16 @@ async function initTeacherApp() {
                         ${isLocal ? `<button onclick="removeSlotImage('${slot.key}', event)" class="text-xs text-rose-500 font-bold px-1">✕</button>` : ''}
                       </div>
                       <div class="text-[10px] text-slate-400 mb-1">${slot.desc}</div>
-                      ${img ? `<img src="${img}" class="h-24 w-full object-contain rounded bg-white" />` : `<div class="my-auto text-center py-2 text-xs font-bold ${isSel ? 'text-indigo-700' : 'text-slate-400'}">${isSel ? '👉 按 Ctrl+V 貼上' : slot.optional ? '已內建文字(免圖)' : '點擊 / 拖入圖片'}</div>`}
+                      ${img ? `<img src="${img}" class="h-24 w-full object-contain rounded bg-white" />` : `<div class="my-auto text-center py-2 text-xs font-bold ${isSel ? 'text-indigo-700' : 'text-slate-400'}">${isSel ? '👉 按 Ctrl+V 貼上' : '點擊 / 拖入圖片'}</div>`}
                       <label onclick="event.stopPropagation()" class="mt-2 cursor-pointer block text-center py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700">${img ? '更換圖片' : '+ 選擇圖片'}<input type="file" accept="image/*" onchange="handleSlotImageUpload('${slot.key}', this.files[0])" class="hidden" /></label>
                     </div>`;
                 }).join('')}
               </div>
             ` : `
+              <div class="px-5 py-3 bg-amber-50 border-b border-amber-100 flex items-center justify-between text-xs">
+                <span class="font-bold text-amber-900">✅ 已預設內建您提供的官方標準答案表（換裝置亦固定不變）</span>
+                <button onclick="resetOfficialAnswers()" class="px-3 py-1.5 bg-white border border-amber-300 rounded-lg font-bold text-amber-900">還原官方預設答案</button>
+              </div>
               <div class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
                 ${QUESTIONS.map((q, idx) => `
                   <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
@@ -1050,7 +1318,7 @@ async function initTeacherApp() {
 }
 
 /********************************************************************
- * 4. 學生手機端 (Reading Student Mobile UI)
+ * 6. 學生手機端 (支援克漏字文章內嵌「題號旁下拉式選單」一次讀完作答！)
  ********************************************************************/
 function initStudentApp(roomId) {
   const uidKey = `tocfl_read_uid_${roomId}`;
@@ -1068,19 +1336,27 @@ function initStudentApp(roomId) {
     peer: null,
     conn: null,
     phase: 'LOBBY',
+    stepType: 'SINGLE', // 'SINGLE' | 'CLOZE'
+    stepKey: '',
     qId: 1,
+    qIds: [],
     part: '',
     layout: '',
     stem: '',
     passage: '',
-    clozeHtml: '',
+    clozeTemplate: '',
     image: null,
     options: [],
     isInfinite: false,
     remainingTime: 0,
+    // 單題選擇狀態
     selectedChoice: null,
     submittedAnswer: null,
     correctAnswer: null,
+    // 克漏字題組 (5格下拉選單) 狀態
+    clozeDraft: {},          // { 36: 'B', 37: 'E', ... }
+    submittedGroupAnswers: null,
+    correctGroupAnswers: null,
     finalStats: null
   };
 
@@ -1119,22 +1395,37 @@ function initStudentApp(roomId) {
         }
         if (data.type === 'SYNC') {
           if (data.assignedStudentId) { sState.studentId = data.assignedStudentId; localStorage.setItem(uidKey, data.assignedStudentId); }
-          const isNew = sState.qId !== data.qId || (sState.phase !== 'QUESTION' && data.phase === 'QUESTION');
+          const isNewStep = sState.stepKey !== data.stepKey || (sState.phase !== 'QUESTION' && data.phase === 'QUESTION');
+
           sState.phase = data.phase;
-          sState.qId = data.qId;
-          sState.part = data.part;
-          sState.layout = data.layout || '';
-          sState.stem = data.stem || '';
-          sState.passage = data.passage || '';
-          sState.clozeHtml = data.clozeHtml || '';
-          sState.image = data.image || null;
+          sState.stepType = data.stepType || 'SINGLE';
+          sState.stepKey = data.stepKey || '';
+          sState.part = data.part || '';
           sState.options = data.options || [];
           sState.isInfinite = data.isInfinite;
           sState.remainingTime = data.remainingTime;
-          sState.submittedAnswer = data.myAnswer || null;
-          sState.correctAnswer = data.correctAnswer || null;
           sState.finalStats = data.finalStats || null;
-          if (isNew && !sState.submittedAnswer) sState.selectedChoice = null;
+
+          if (sState.stepType === 'CLOZE') {
+            sState.qIds = data.qIds || [];
+            sState.clozeTemplate = data.clozeTemplate || '';
+            sState.submittedGroupAnswers = data.myGroupAnswers || null;
+            sState.correctGroupAnswers = data.correctGroupAnswers || null;
+            if (isNewStep && !sState.submittedGroupAnswers) {
+              sState.clozeDraft = {};
+            }
+          } else {
+            sState.qId = data.qId;
+            sState.layout = data.layout || '';
+            sState.stem = data.stem || '';
+            sState.passage = data.passage || '';
+            sState.image = data.image || null;
+            sState.submittedAnswer = data.myAnswer || null;
+            sState.correctAnswer = data.correctAnswer || null;
+            if (isNewStep && !sState.submittedAnswer) {
+              sState.selectedChoice = null;
+            }
+          }
           renderStudent();
         } else if (data.type === 'TICK') {
           sState.remainingTime = data.remainingTime;
@@ -1166,6 +1457,8 @@ function initStudentApp(roomId) {
     connectToTeacher(val);
   };
   window.quickReconnect = () => { if (sState.name) connectToTeacher(sState.name); };
+
+  // 單題選擇與送出
   window.selectOption = (k) => {
     if (sState.submittedAnswer || (!sState.isInfinite && sState.remainingTime <= 0)) return;
     sState.selectedChoice = k;
@@ -1178,10 +1471,55 @@ function initStudentApp(roomId) {
     renderStudent();
   };
 
+  // ★ 克漏字文章內「題號旁下拉式選單」選擇與整篇送出！
+  window.onClozeSelectChange = (qId, val) => {
+    if (sState.submittedGroupAnswers || (!sState.isInfinite && sState.remainingTime <= 0)) return;
+    if (val) sState.clozeDraft[qId] = val;
+    else delete sState.clozeDraft[qId];
+    renderStudent();
+  };
+
+  window.confirmSubmitClozeGroup = () => {
+    if (sState.submittedGroupAnswers || !sState.conn?.open) return;
+    const allFilled = sState.qIds.every(id => Boolean(sState.clozeDraft[id]));
+    if (!allFilled) {
+      alert('請確認文章中每一個題號的下拉選單都已選擇答案喔！');
+      return;
+    }
+    sState.submittedGroupAnswers = { ...sState.clozeDraft };
+    sState.conn.send({
+      type: 'SUBMIT_CLOZE_GROUP',
+      studentId: sState.studentId,
+      choices: sState.submittedGroupAnswers
+    });
+    renderStudent();
+  };
+
   if (sState.name) connectToTeacher(sState.name);
   else renderStudent();
 
-  function renderMobileReadingStimulus() {
+  // 將克漏字文章中的 {{36}}~{{40}} 直接替換成「題號 ＋ 原生下拉式選單 <select>」！
+  function renderMobileInteractiveCloze() {
+    return escapeHtml(sState.clozeTemplate).replace(/\{\{(\d+)\}\}/g, (_, numStr) => {
+      const qId = Number(numStr);
+      const curVal = sState.clozeDraft[qId] || '';
+      return `
+        <span class="inline-flex items-center mx-1 my-1 align-middle">
+          <span class="px-2 py-1 bg-amber-500 text-white font-black text-sm rounded-l-xl border border-r-0 border-amber-600">(${qId})</span>
+          <select onchange="onClozeSelectChange(${qId}, this.value)"
+            class="cloze-select py-1 pl-2.5 rounded-r-xl border-2 font-extrabold text-base focus:outline-none ${
+              curVal ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-amber-400 bg-amber-50 text-amber-900'
+            }">
+            <option value="" ${!curVal ? 'selected' : ''}>請選擇答案...</option>
+            ${sState.options.map(opt => `
+              <option value="${opt.key}" ${curVal === opt.key ? 'selected' : ''}>${escapeHtml(opt.text)}</option>
+            `).join('')}
+          </select>
+        </span>`;
+    });
+  }
+
+  function renderMobileSingleStimulus() {
     let html = '';
     if (sState.layout === 'SENTENCE_TO_IMG' && sState.stem) {
       html += `<div class="mb-3 p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-center"><p class="text-lg font-black text-slate-900">${escapeHtml(sState.stem)}</p></div>`;
@@ -1191,9 +1529,6 @@ function initStudentApp(roomId) {
     }
     if (sState.layout === 'SHARED_IMG_GROUP' && sState.stem) {
       html += `<div class="mb-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-center"><p class="text-lg font-black text-slate-900">${escapeHtml(sState.stem)}</p></div>`;
-    }
-    if (sState.layout === 'CLOZE_GROUP' && sState.clozeHtml) {
-      html += `<div class="mb-4 p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-base font-bold text-slate-800 leading-[2.1]">${sState.clozeHtml}</div>`;
     }
     if (sState.layout === 'PASSAGE_READING') {
       if (sState.passage) html += `<div class="mb-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-base font-medium text-slate-800 leading-[1.85]">${escapeHtml(sState.passage)}</div>`;
@@ -1232,14 +1567,71 @@ function initStudentApp(roomId) {
         <div class="max-w-lg mx-auto bg-white rounded-3xl shadow-md p-8 text-center border border-slate-200">
           <div class="text-5xl mb-4 animate-bounce">📖</div>
           <h2 class="text-2xl font-black text-slate-800 mb-2">已在待機大廳準備就緒</h2>
-          <p class="text-slate-500 text-sm">老師開始題目後，手機畫面會同步顯示閱讀文章／圖片與答案選項。</p>
+          <p class="text-slate-500 text-sm">老師開始題目後，手機畫面會同步顯示閱讀題目與答案選項。</p>
         </div>`;
       return;
     }
 
     if (sState.phase === 'QUESTION') {
-      const locked = Boolean(sState.submittedAnswer);
       const timeUp = !sState.isInfinite && sState.remainingTime <= 0;
+
+      // ★ 克漏字整篇下拉選單模式 (36~40題 / 41~45題) ★
+      if (sState.stepType === 'CLOZE') {
+        const locked = Boolean(sState.submittedGroupAnswers);
+        const filledCount = sState.qIds.filter(id => Boolean(sState.clozeDraft[id])).length;
+        const allFilled = filledCount === sState.qIds.length;
+
+        appEl.innerHTML = headerBar + `
+          <div class="max-w-lg mx-auto bg-white rounded-3xl shadow-md p-5 border border-slate-200">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+              <div>
+                <div class="text-[11px] font-bold text-amber-700">${escapeHtml(sState.part)}</div>
+                <div class="text-xl font-black text-slate-900">第 ${sState.qIds[0]}～${sState.qIds[sState.qIds.length - 1]} 題</div>
+              </div>
+              <div class="px-4 py-2 rounded-2xl bg-slate-900 text-amber-400 font-black text-xl" id="student-timer-num">
+                ${sState.isInfinite ? '∞ 無限時' : sState.remainingTime + ' 秒'}
+              </div>
+            </div>
+
+            ${locked ? `
+              <div class="py-6 px-4 text-center bg-emerald-50/60 rounded-2xl border border-emerald-200">
+                <div class="text-4xl mb-2">🔒</div>
+                <h3 class="text-lg font-black text-emerald-700">本篇 5 題答案已送出！</h3>
+                <div class="mt-3 flex flex-wrap justify-center gap-2">
+                  ${sState.qIds.map(id => `
+                    <span class="px-3 py-1 bg-white border border-emerald-300 rounded-xl text-sm font-black text-slate-800">
+                      (${id}) ${escapeHtml(sState.submittedGroupAnswers[id])}
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            ` : timeUp ? `
+              <div class="py-6 text-center">
+                <div class="text-4xl mb-2">⏰</div>
+                <h3 class="text-lg font-black text-rose-600">本題組作答時間已結束！</h3>
+              </div>
+            ` : `
+              <div class="mb-3 text-xs font-extrabold text-amber-800 bg-amber-50 px-3 py-2 rounded-xl border border-amber-200">
+                💡 請閱讀整篇短文，直接點開每個題號旁的「下拉式選單」選擇答案（已選 ${filledCount} / ${sState.qIds.length} 題）：
+              </div>
+
+              <div class="mb-5 p-4 rounded-2xl bg-slate-50 border-2 border-slate-200 text-base font-bold text-slate-800 leading-[2.4]">
+                ${renderMobileInteractiveCloze()}
+              </div>
+
+              <button type="button" onclick="confirmSubmitClozeGroup()" ${!allFilled ? 'disabled' : ''}
+                class="w-full py-4 rounded-2xl font-black text-lg shadow-lg transition ${
+                  allFilled ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }">
+                ${allFilled ? '✅ 確定送出本篇 5 題答案（送出後不可改）' : `請先選完所有空格（還差 ${sState.qIds.length - filledCount} 格）`}
+              </button>
+            `}
+          </div>`;
+        return;
+      }
+
+      // ★ 一般單題作答模式 ★
+      const locked = Boolean(sState.submittedAnswer);
       const isShortBtn = sState.options.every(o => o.text.length <= 6);
 
       appEl.innerHTML = headerBar + `
@@ -1254,7 +1646,7 @@ function initStudentApp(roomId) {
             </div>
           </div>
 
-          ${renderMobileReadingStimulus()}
+          ${renderMobileSingleStimulus()}
 
           ${locked ? `
             <div class="py-6 text-center bg-emerald-50/50 rounded-2xl border border-emerald-100">
@@ -1288,6 +1680,37 @@ function initStudentApp(roomId) {
     }
 
     if (sState.phase === 'RESULT') {
+      // 克漏字題組 5 題結算結果
+      if (sState.stepType === 'CLOZE') {
+        const myMap = sState.submittedGroupAnswers || {};
+        const ansMap = sState.correctGroupAnswers || {};
+        let rightCnt = 0;
+        sState.qIds.forEach(id => { if (myMap[id] && myMap[id] === ansMap[id]) rightCnt++; });
+
+        appEl.innerHTML = headerBar + `
+          <div class="max-w-lg mx-auto bg-white rounded-3xl shadow-md p-6 text-center border border-slate-200">
+            <div class="text-5xl mb-2">${rightCnt === sState.qIds.length ? '🎉' : '💪'}</div>
+            <h2 class="text-2xl font-black text-slate-900">克漏字題組結果</h2>
+            <p class="text-base font-extrabold text-emerald-700 mt-1">本篇 5 題您答對了 ${rightCnt} 題！</p>
+
+            <div class="mt-4 space-y-2 text-sm text-left">
+              ${sState.qIds.map(id => {
+                const mine = myMap[id] || '未答';
+                const corr = ansMap[id] || '';
+                const ok = mine === corr;
+                return `
+                  <div class="p-3 rounded-xl border flex items-center justify-between ${ok ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}">
+                    <span class="font-black text-slate-800">第 ${id} 題</span>
+                    <span>您的答案：<strong class="${ok ? 'text-emerald-700' : 'text-rose-600'}">${escapeHtml(mine)}</strong> ｜ 正解：<strong class="text-emerald-700">${escapeHtml(corr)}</strong> ${ok ? '✅' : '❌'}</span>
+                  </div>`;
+              }).join('')}
+            </div>
+            <p class="text-xs text-slate-400 mt-5">等待老師進入下一題...</p>
+          </div>`;
+        return;
+      }
+
+      // 單題結算結果
       const myChoice = sState.submittedAnswer ? sState.submittedAnswer.choice : null;
       const isCorrect = myChoice && myChoice === sState.correctAnswer;
       appEl.innerHTML = headerBar + `
@@ -1316,7 +1739,7 @@ function initStudentApp(roomId) {
           </div>
           <div class="grid grid-cols-2 gap-3 text-sm">
             <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-700 font-bold">答對題數</div><div class="text-2xl font-black text-emerald-800 mt-1">${stats.correctCount} 題</div></div>
-            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200"><div class="text-rose-700 font-bold">一共錯了幾題</div><div class="text-2xl font-black text-rose-700 mt-1">${stats.wrongCount} 題</div></div>
+            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200"><div class="text-rose-700 font-bold">一共錯了幾題</div><div class="text-2xl font-black text-rose-600 mt-1">${stats.wrongCount} 題</div></div>
           </div>
         </div>`;
     }
